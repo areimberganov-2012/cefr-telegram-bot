@@ -1,16 +1,19 @@
-import html
 import http.server
 import json
 import os
 import random
 import socketserver
 import threading
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
-from telegram.ext import ApplicationBuilder, CallbackQueryHandler, CommandHandler, ContextTypes
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Poll, Update
+from telegram.ext import (
+    ApplicationBuilder,
+    CallbackQueryHandler,
+    CommandHandler,
+    ContextTypes,
+)
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "9036499463:AAG4d-CZyf0y-QOW5pGa_LxkxLNyVVR1xRw")
 QUESTIONS_FILE = "questions.json"
-USER_STATE = {}
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
@@ -36,7 +39,7 @@ def load_questions():
         return json.load(f)
 
 
-async def send_question(chat_id, context: ContextTypes.DEFAULT_TYPE):
+async def send_quiz_question(chat_id, context: ContextTypes.DEFAULT_TYPE):
     questions = load_questions()
     if not questions:
         await context.bot.send_message(chat_id=chat_id, text="Savollar bazasi bo‘sh.")
@@ -46,63 +49,41 @@ async def send_question(chat_id, context: ContextTypes.DEFAULT_TYPE):
     options = list(q["options"])
     random.shuffle(options)
 
-    USER_STATE[chat_id] = {
-        "question": q["question"],
-        "answer": q["answer"],
-    }
+    correct_index = options.index(q["answer"])
+    question_text = f"CEFR Test: {q['question']}"[:300]
 
-    keyboard = [
-        [InlineKeyboardButton(opt, callback_data=f"ans:{opt}")] for opt in options
-    ]
-    reply_markup = InlineKeyboardMarkup(keyboard)
+    await context.bot.send_poll(
+        chat_id=chat_id,
+        question=question_text,
+        options=options,
+        type=Poll.QUIZ,
+        correct_option_id=correct_index,
+        is_anonymous=False,
+    )
 
-    safe_q = html.escape(str(q["question"]))
+    keyboard = [[InlineKeyboardButton("➡️ Keyingi savol", callback_data="next_q")]]
     await context.bot.send_message(
         chat_id=chat_id,
-        text=f"📝 <b>CEFR Test</b>\n\n{safe_q}",
-        parse_mode="HTML",
-        reply_markup=reply_markup,
+        text="Javobni tanlang va Keyingi savol tugmasini bosing:",
+        reply_markup=InlineKeyboardMarkup(keyboard),
     )
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
         "Assalomu alaykum! @INGLIZTILICEFR_bot ga xush kelibsiz.\n"
-        "Yangi test boshlash uchun /test buyrug‘ini yuboring."
+        "Testni boshlash uchun /test buyrug‘ini yuboring."
     )
 
 
 async def test_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await send_question(update.effective_chat.id, context)
+    await send_quiz_question(update.effective_chat.id, context)
 
 
-async def handle_answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def handle_next_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
-
-    chat_id = query.message.chat_id
-    chosen = query.data.replace("ans:", "", 1)
-    state = USER_STATE.get(chat_id)
-
-    if not state:
-        await query.edit_message_text("Bu savol eskirgan. Yangi savol uchun /test bosing.")
-        return
-
-    correct = state["answer"]
-    safe_q = html.escape(str(state["question"]))
-    safe_chosen = html.escape(str(chosen))
-    safe_correct = html.escape(str(correct))
-
-    if chosen == correct:
-        text = f"✅ To‘g‘ri!\n\n{safe_q}\nJavob: <b>{safe_correct}</b>\n\nYana savol uchun /test"
-    else:
-        text = (
-            f"❌ Noto‘g‘ri. Siz tanladingiz: <b>{safe_chosen}</b>\n"
-            f"To‘g‘ri javob: <b>{safe_correct}</b>\n\n"
-            f"Yana savol uchun /test"
-        )
-
-    await query.edit_message_text(text=text, parse_mode="HTML")
+    await send_quiz_question(query.message.chat_id, context)
 
 
 def main():
@@ -110,7 +91,7 @@ def main():
     app = ApplicationBuilder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("test", test_cmd))
-    app.add_handler(CallbackQueryHandler(handle_answer, pattern="^ans:"))
+    app.add_handler(CallbackQueryHandler(handle_next_question, pattern="^next_q$"))
     app.run_polling()
 
 

@@ -1,0 +1,17 @@
+[
+  {
+    "question": "Choose the correct word: She ___ to school every day.",
+    "options": ["go", "goes", "going", "gone"],
+    "answer": "goes"
+  },
+  {
+    "question": "Choose the correct option: I have lived here ___ 2020.",
+    "options": ["for", "since", "from", "at"],
+    "answer": "since"
+  },
+  {
+    "question": "Select the right form: If it ___ tomorrow, we will stay home.",
+    "options": ["rain", "rains", "rained", "raining"],
+    "answer": "rains"
+  }
+]

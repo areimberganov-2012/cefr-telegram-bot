@@ -21,6 +21,11 @@ QUIZ_BASE = [
     ("B2", "Had I known about the meeting, I ___ attended.", ["will have", "would have", "would", "had"], "would have"),
     ("B2", "The project was cancelled ___ lack of funding.", ["because", "due to", "although", "despite of"], "due to"),
     ("B2", "Not only ___ late, but he also forgot his notes.", ["he was", "was he", "he is", "is he"], "was he"),
+    # CEFR Paraphrasing / Gap to'ldirish
+    ("A2", "CEFR Paraphrase: 'The exam is not difficult' means the exam is ___.", ["easy", "expensive", "noisy", "long"], "easy"),
+    ("B1", "CEFR Paraphrase: 'I started learning English three years ago' = 'I have been learning English ___ three years.'", ["for", "since", "ago", "by"], "for"),
+    ("B1", "CEFR Gap-fill: 'Although it rained, we went out' is closest in meaning to:", ["Despite the rain, we went out.", "Because it rained, we stayed home.", "We went out before it rained.", "It didn't rain, so we went out."], "Despite the rain, we went out."),
+    ("B2", "CEFR Paraphrase: 'She refused to accept the offer' is closest to:", ["She turned down the offer.", "She took up the offer.", "She put off the offer.", "She looked after the offer."], "She turned down the offer."),
 ]
 
 SUBJECTS = [
@@ -61,6 +66,20 @@ TOPICS = [
     "mobile phones", "teamwork", "holiday memories", "cooking at home", "city vs village"
 ]
 
+WRITING_TASKS = [
+    ("Write an informal email to a friend inviting them to visit your city this weekend. Mention two activities and a meeting time.", 60),
+    ("Write a short opinion paragraph: 'Is studying online better than studying in a classroom?' Give two reasons and an example.", 90),
+    ("Write a message to your teacher explaining why you missed yesterday's class and asking about the homework.", 65),
+    ("Write a review of a book, movie, or app you recently used. Explain what you liked and who it is for.", 110),
+]
+
+SPEAKING_TASKS = [
+    ("Describe a daily habit that helps you stay productive. Say what you do, when you do it, and why it helps.", 45),
+    ("Compare traveling by train with traveling by car. Which one do you prefer for a long trip and why?", 60),
+    ("Talk about a skill you want to improve this year (such as speaking English or time management) and your plan.", 60),
+    ("Describe a memorable event or celebration in your family. Explain what happened and how you felt.", 45),
+]
+
 LEVELS = ["A1", "A2", "B1", "B2"]
 
 
@@ -72,7 +91,7 @@ def make_reading_item(i: int) -> dict:
     sport = SPORTS[(i - 1) % len(SPORTS)]
     lvl = LEVELS[(i - 1) % len(LEVELS)]
     hour = 7 + (i % 4)
-    pattern = i % 5
+    pattern = i % 6
 
     if pattern == 1:
         passage = (
@@ -110,7 +129,7 @@ def make_reading_item(i: int) -> dict:
         question = f"When does {name} meet clients?"
         options = ["In the afternoon", "At midnight", "Early in the morning", "During breakfast"]
         answer = "In the afternoon"
-    else:
+    elif pattern == 5:
         passage = (
             f"Last month, {name} started a new course on '{book}' to improve {poss} skills. "
             f"{pron.capitalize()} practices every day and asks questions when something is unclear. "
@@ -119,6 +138,15 @@ def make_reading_item(i: int) -> dict:
         question = f"Why did {name} start the course on '{book}'?"
         options = [f"To improve {poss} skills", "To sell old books", "To travel abroad", "To teach a class"]
         answer = f"To improve {poss} skills"
+    else:
+        passage = (
+            f"{name} takes a 20-minute walk to work every morning instead of driving. "
+            f"{pron.capitalize()} listens to English podcasts on the way. "
+            f"The text does not mention how much {name} earns."
+        )
+        question = f"CEFR True/False/Not Given: 'The text states {name}'s monthly salary.'"
+        options = ["Not Given", "True", "False", "Only in winter"]
+        answer = "Not Given"
 
     return {
         "id": f"reading_{i}",
@@ -134,7 +162,7 @@ def make_reading_item(i: int) -> dict:
 def build_all():
     all_items = []
 
-    # 1. QUIZ (200 ta)
+    # 1. QUIZ + CEFR PARAPHRASE / GAP-FILL (200 ta)
     for i in range(1, 201):
         base = QUIZ_BASE[(i - 1) % len(QUIZ_BASE)]
         lvl, q_text, opts, ans = base
@@ -148,55 +176,83 @@ def build_all():
             "answer": ans,
         })
 
-    # 2. READING (200 ta — 5 xil mavzu shablonida)
+    # 2. READING + CEFR TRUE/FALSE/NOT GIVEN (200 ta)
     for i in range(1, 201):
         all_items.append(make_reading_item(i))
 
-    # 3. LISTENING (200 ta)
+    # 3. LISTENING + CEFR DETAIL / TIME / PLATFORM (200 ta)
     for i in range(1, 201):
         city, time_str, plat = PLACES[(i - 1) % len(PLACES)]
         lvl = LEVELS[(i - 1) % len(LEVELS)]
         gate = (i % 9) + 1
-        script = (
-            f"Attention passengers: The express service to {city} scheduled for {time_str} "
-            f"will now depart from {plat}, Gate {gate}. Please have your tickets ready."
-        )
+        ask_time = (i % 2 == 0)
+
+        if ask_time:
+            script = (
+                f"Announcement: The train to {city} is scheduled for {time_str}. "
+                f"It departs from {plat}, Gate {gate}. Please arrive ten minutes early."
+            )
+            question = f"What time is the train to {city} scheduled?"
+            options = [time_str, "07:00 AM", "05:45 PM", "09:30 PM"]
+            answer = time_str
+        else:
+            script = (
+                f"Attention passengers: The express service to {city} scheduled for {time_str} "
+                f"will now depart from {plat}, Gate {gate}. Please have your tickets ready."
+            )
+            all_platforms = ["Platform 1", "Platform 2", "Platform 3", "Platform 4", "Platform 5"]
+            distractors = [p for p in all_platforms if p != plat][:3]
+            options = distractors + [plat]
+            question = f"Which platform is used for the {city} train?"
+            answer = plat
+
         all_items.append({
             "id": f"listening_{i}",
             "type": "listening",
             "level": lvl,
             "audio_script": script,
-            "question": f"Which platform is used for the {city} train?",
-            "options": ["Platform 1", "Platform 2", "Platform 3", "Platform 4", "Platform 5"][:4]
-            if plat in ["Platform 1", "Platform 2", "Platform 3", "Platform 4"]
-            else ["Platform 1", "Platform 2", "Platform 3", "Platform 5"],
-            "answer": plat,
+            "question": question,
+            "options": options,
+            "answer": answer,
         })
 
-    # 4. WRITING (200 ta)
+    # 4. WRITING + CEFR EMAIL / OPINION / REVIEW (200 ta)
     for i in range(1, 201):
-        topic = TOPICS[(i - 1) % len(TOPICS)]
         lvl = LEVELS[(i - 1) % len(LEVELS)]
-        min_w = {"A1": 40, "A2": 70, "B1": 110, "B2": 150}[lvl]
+        if i % 2 == 0:
+            task_prompt, min_w = WRITING_TASKS[(i - 1) % len(WRITING_TASKS)]
+            prompt = f"CEFR Writing #{i}: {task_prompt}"
+        else:
+            topic = TOPICS[(i - 1) % len(TOPICS)]
+            min_w = {"A1": 40, "A2": 70, "B1": 110, "B2": 150}[lvl]
+            prompt = f"Task #{i}: Write a clear paragraph or short essay about '{topic}'. Explain your personal experience and opinion."
+
         all_items.append({
             "id": f"writing_{i}",
             "type": "writing",
             "level": lvl,
-            "prompt": f"Task #{i}: Write a clear paragraph or short essay about '{topic}'. Explain your personal experience and opinion.",
+            "prompt": prompt,
             "min_words": min_w,
-            "tip": "Use clear topic sentences and linking words (firstly, for example, in conclusion).",
+            "tip": "Use clear paragraphs, linking words (however, because, in addition), and check spelling.",
         })
 
-    # 5. SPEAKING (200 ta)
+    # 5. SPEAKING + CEFR COMPARE / DESCRIBE / OPINION (200 ta)
     for i in range(1, 201):
-        topic = TOPICS[(i - 1) % len(TOPICS)]
         lvl = LEVELS[(i - 1) % len(LEVELS)]
         sec = {"A1": 30, "A2": 45, "B1": 60, "B2": 90}[lvl]
+        if i % 2 == 0:
+            spk_prompt, spk_sec = SPEAKING_TASKS[(i - 1) % len(SPEAKING_TASKS)]
+            prompt = f"CEFR Speaking #{i}: {spk_prompt}"
+            sec = max(sec, spk_sec)
+        else:
+            topic = TOPICS[(i - 1) % len(TOPICS)]
+            prompt = f"Question #{i}: Speak about '{topic}'. Describe details, give examples, and explain why it matters to you."
+
         all_items.append({
             "id": f"speaking_{i}",
             "type": "speaking",
             "level": lvl,
-            "prompt": f"Question #{i}: Speak about '{topic}'. Describe details, give examples, and explain why it matters to you.",
+            "prompt": prompt,
             "seconds": sec,
         })
 

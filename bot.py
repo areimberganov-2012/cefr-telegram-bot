@@ -3,6 +3,7 @@ from io import BytesIO
 import json
 import os
 import random
+import re
 import socketserver
 import threading
 from gtts import gTTS
@@ -31,6 +32,7 @@ ACTIVE_MODE = {}
 SELECTED_LEVEL = {}
 CORRECT_COUNTS = {}
 POLL_META = {}
+WAITING_READING_TRANSLATION = {}
 
 MAIN_MENU = ReplyKeyboardMarkup(
     [
@@ -41,6 +43,181 @@ MAIN_MENU = ReplyKeyboardMarkup(
     ],
     resize_keyboard=True,
 )
+
+WORD_DICT = {
+    "wakes": "uyg‘onadi",
+    "wake": "uyg‘onmoq",
+    "up": "yuqoriga / o‘rnidan",
+    "every": "har",
+    "weekday": "ish kuni",
+    "and": "va",
+    "prepares": "tayyorlaydi",
+    "prepare": "tayyorlamoq",
+    "breakfast": "nonushta",
+    "today": "bugun",
+    "is": "dir / bo‘lmoqda",
+    "traveling": "sayohat qilmoqda",
+    "to": "-ga / uchun",
+    "by": "orqali / bilan",
+    "express": "tezkor / ekspress",
+    "train": "poyezd",
+    "at": "-da / soat",
+    "before": "oldin",
+    "leaving": "ketishdan",
+    "leave": "ketmoq / qoldirmoq",
+    "always": "doim",
+    "checks": "tekshiradi",
+    "check": "tekshirmoq",
+    "the": "(aniq artikl)",
+    "station": "bekat / vokzal",
+    "board": "taxta / jadval",
+    "evening": "kechqurun",
+    "sits": "o‘tiradi",
+    "sit": "o‘tirmoq",
+    "in": "ichida / -da",
+    "library": "kutubxona",
+    "read": "o‘qimoq",
+    "takes": "oladi / yozadi",
+    "short": "qisqa",
+    "notes": "qaydlar / eslatmalar",
+    "drinks": "ichadi",
+    "drink": "ichmoq",
+    "while": "-yotganda / davomida",
+    "studying": "o‘qiyotganda / o‘rganayotganda",
+    "study": "o‘qimoq / o‘rganmoq",
+    "goal": "maqsad",
+    "finish": "tugatmoq",
+    "finishes": "tugatadi",
+    "chapter": "bob",
+    "dinner": "kechki ovqat",
+    "weekends": "dam olish kunlari",
+    "weekend": "dam olish kuni",
+    "enjoys": "yoqtiradi / zavqlanadi",
+    "enjoy": "yoqtirmoq",
+    "local": "mahalliy",
+    "park": "bog‘",
+    "usually": "odatda",
+    "practices": "mashq qiladi",
+    "practice": "mashq qilmoq",
+    "for": "uchun / davomida",
+    "one": "bir",
+    "hour": "soat",
+    "morning": "ertalab",
+    "friends": "do‘stlar",
+    "after": "keyin",
+    "that": "o‘sha / u",
+    "goes": "boradi",
+    "go": "bormoq",
+    "home": "uyga / uy",
+    "rest": "dam olmoq",
+    "plan": "rejalashtirmoq",
+    "next": "keyingi",
+    "week": "hafta",
+    "works": "ishlaydi",
+    "work": "ishlamoq / ish",
+    "small": "kichik",
+    "design": "dizayn",
+    "studio": "studiya",
+    "city": "shahar",
+    "center": "markaz",
+    "messages": "xabarlar",
+    "plans": "rejalar / rejalashtiradi",
+    "daily": "kundalik",
+    "tasks": "topshiriqlar",
+    "afternoon": "tushdan keyin",
+    "meets": "uchrashadi",
+    "meet": "uchrashmoq",
+    "clients": "mijozlar",
+    "project": "loyiha",
+    "on": "ustida / -da",
+    "time": "vaqt",
+    "last": "o‘tgan / oxirgi",
+    "month": "oy",
+    "started": "boshladi",
+    "start": "boshlamoq",
+    "new": "yangi",
+    "course": "kurs",
+    "improve": "yaxshilamoq",
+    "skills": "ko‘nikmalar",
+    "asks": "so‘raydi",
+    "ask": "so‘ramoq",
+    "questions": "savollar",
+    "when": "qachon",
+    "something": "biror narsa",
+    "unclear": "noaniq / tushunarsiz",
+    "now": "endi / hozir",
+    "feels": "his qiladi",
+    "feel": "his qilmoq",
+    "much": "ancha / ko‘p",
+    "more": "ko‘proq",
+    "confident": "ishonchli",
+    "than": "-dan ko‘ra",
+    "but": "lekin / ammo",
+    "unless": "-masa / agarda ... bo‘lmasa",
+    "although": "garchi / -sa ham",
+    "from": "-dan",
+    "without": "-siz",
+    "over": "ustidan / davomida",
+    "whenever": "har safar ... da / qachonki",
+    "instead": "o‘rniga",
+    "despite": "qaramay",
+}
+
+
+def translate_to_uzbek(text: str) -> str:
+    cleaned = text.strip()
+    lower = cleaned.lower()
+
+    if lower in WORD_DICT:
+        return f"🔤 <b>{cleaned}</b> — <b>{WORD_DICT[lower]}</b>"
+
+    tokens = re.findall(r"[A-Za-z']+|[.,!?;:—-]", cleaned)
+    translated_parts = []
+    known_count = 0
+    total_words = 0
+
+    for tok in tokens:
+        if re.match(r"^[A-Za-z']+$", tok):
+            total_words += 1
+            t_low = tok.lower()
+            if t_low in WORD_DICT:
+                translated_parts.append(WORD_DICT[t_low])
+                known_count += 1
+            elif t_low.endswith("s") and t_low[:-1] in WORD_DICT:
+                translated_parts.append(WORD_DICT[t_low[:-1]] + "(lar)")
+                known_count += 1
+            elif t_low.endswith("ed") and t_low[:-2] in WORD_DICT:
+                translated_parts.append(WORD_DICT[t_low[:-2]] + "(di)")
+                known_count += 1
+            elif t_low.endswith("ing") and len(t_low) > 4:
+                stem = t_low[:-3]
+                if stem in WORD_DICT:
+                    translated_parts.append(WORD_DICT[stem] + "(ish)")
+                    known_count += 1
+                elif (stem + "e") in WORD_DICT:
+                    translated_parts.append(WORD_DICT[stem + "e"] + "(ish)")
+                    known_count += 1
+                else:
+                    translated_parts.append(tok)
+            else:
+                translated_parts.append(tok)
+        else:
+            translated_parts.append(tok)
+
+    rough_uz = " ".join(translated_parts)
+    rough_uz = re.sub(r"\s+([.,!?;:])", r"\1", rough_uz)
+
+    if total_words == 1:
+        return (
+            f"🔤 <b>{cleaned}</b>\n"
+            f"🇺🇿 Tarjimasi: <b>{rough_uz}</b>"
+        )
+
+    return (
+        f"📝 <b>Asl matn:</b> <i>{cleaned}</i>\n"
+        f"🇺🇿 <b>So‘zma-so‘z / taxminiy tarjima:</b> {rough_uz}\n"
+        f"ℹ️ <i>Lug‘atda tanilgan so‘zlar: {known_count}/{total_words}</i>"
+    )
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
@@ -133,6 +310,9 @@ def synthesize_voice_bytes(text: str) -> BytesIO | None:
 
 async def send_section_item(chat_id: int, q_type: str, context: ContextTypes.DEFAULT_TYPE):
     ACTIVE_MODE[chat_id] = q_type
+    if q_type != "reading":
+        WAITING_READING_TRANSLATION[chat_id] = False
+
     item = pick_unseen(chat_id, q_type)
     if not item:
         await context.bot.send_message(chat_id=chat_id, text="Bu bo‘limda savollar topilmadi.")
@@ -144,6 +324,7 @@ async def send_section_item(chat_id: int, q_type: str, context: ContextTypes.DEF
 
     if q_type in ("quiz", "reading", "listening"):
         if q_type == "reading":
+            WAITING_READING_TRANSLATION[chat_id] = False
             await context.bot.send_message(
                 chat_id=chat_id,
                 text=f"📖 <b>READING [{item['level']}]</b>\n\n{item['passage']}",
@@ -185,6 +366,7 @@ async def send_section_item(chat_id: int, q_type: str, context: ContextTypes.DEF
             "chat_id": chat_id,
             "correct_option_id": correct_idx,
             "level": item["level"],
+            "q_type": q_type,
         }
         await context.bot.send_message(
             chat_id=chat_id,
@@ -223,6 +405,7 @@ async def send_section_item(chat_id: int, q_type: str, context: ContextTypes.DEF
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ensure_questions()
     chat_id = update.effective_chat.id
+    WAITING_READING_TRANSLATION[chat_id] = False
     sel_lvl = SELECTED_LEVEL.get(chat_id, "ALL")
     est_lvl = get_estimated_level(chat_id)
     await update.message.reply_text(
@@ -252,6 +435,7 @@ async def handle_menu_and_inputs(update: Update, context: ContextTypes.DEFAULT_T
         return
 
     if text == "🎯 Daraja":
+        WAITING_READING_TRANSLATION[chat_id] = False
         sel_lvl = SELECTED_LEVEL.get(chat_id, "ALL")
         est_lvl = get_estimated_level(chat_id)
         await update.message.reply_text(
@@ -265,6 +449,7 @@ async def handle_menu_and_inputs(update: Update, context: ContextTypes.DEFAULT_T
         return
 
     if text == "📊 Statistika":
+        WAITING_READING_TRANSLATION[chat_id] = False
         seen = SEEN_IDS.get(chat_id, {})
         est_lvl = get_estimated_level(chat_id)
         sel_lvl = SELECTED_LEVEL.get(chat_id, "ALL")
@@ -281,6 +466,19 @@ async def handle_menu_and_inputs(update: Update, context: ContextTypes.DEFAULT_T
             f"🗣 Speaking: {len(seen.get(f'speaking_{sel_lvl}', []))}"
         )
         await update.message.reply_text(msg, parse_mode="HTML")
+        return
+
+    if WAITING_READING_TRANSLATION.get(chat_id) and text:
+        translated = translate_to_uzbek(text)
+        next_btn = InlineKeyboardMarkup(
+            [[InlineKeyboardButton("➡️ Keyingi Reading", callback_data="next:reading")]]
+        )
+        await update.message.reply_text(
+            f"{translated}\n\n"
+            "Yana boshqa so‘z yoki gap yuborishingiz mumkin, yoki keyingi savolga o‘ting:",
+            parse_mode="HTML",
+            reply_markup=next_btn,
+        )
         return
 
     mode = ACTIVE_MODE.get(chat_id)
@@ -304,9 +502,20 @@ async def handle_poll_answer(update: Update, context: ContextTypes.DEFAULT_TYPE)
     meta = POLL_META.get(ans.poll_id)
     if not meta:
         return
+
+    chat_id = meta["chat_id"]
     if ans.option_ids[0] == meta["correct_option_id"]:
-        chat_id = meta["chat_id"]
         CORRECT_COUNTS[chat_id] = CORRECT_COUNTS.get(chat_id, 0) + 1
+
+    if meta.get("q_type") == "reading":
+        WAITING_READING_TRANSLATION[chat_id] = True
+        await context.bot.send_message(
+            chat_id=chat_id,
+            text=(
+                "💬 Agar readingdagi bu so‘zlar yoki gapning tarjimasini bilmasangiz, ayting — "
+                "o‘sha so‘z yoki gapni shu yerga yozib yuboring, tarjimasini chiqarib beraman!"
+            ),
+        )
 
 
 async def handle_voice(update: Update, context: ContextTypes.DEFAULT_TYPE):

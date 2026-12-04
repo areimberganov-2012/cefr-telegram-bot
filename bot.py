@@ -1,9 +1,11 @@
 import http.server
+from io import BytesIO
 import json
 import os
 import random
 import socketserver
 import threading
+from gtts import gTTS
 from telegram import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
@@ -17,6 +19,7 @@ from telegram.ext import (
     CommandHandler,
     ContextTypes,
     MessageHandler,
+    PollAnswerHandler,
     filters,
 )
 
@@ -25,12 +28,16 @@ QUESTIONS_FILE = "questions.json"
 
 SEEN_IDS = {}
 ACTIVE_MODE = {}
+SELECTED_LEVEL = {}
+CORRECT_COUNTS = {}
+POLL_META = {}
 
 MAIN_MENU = ReplyKeyboardMarkup(
     [
         ["📝 Quiz (Grammar/Vocab)", "📖 Reading"],
         ["🎧 Listening", "✍️ Writing"],
-        ["🗣 Speaking", "📊 Statistika"],
+        ["🗣 Speaking", "🎯 Daraja"],
+        ["📊 Statistika"],
     ],
     resize_keyboard=True,
 )
@@ -60,18 +67,35 @@ def ensure_questions():
         generate_questions.build_all()
 
 
-def load_by_type(q_type: str):
+def get_estimated_level(chat_id: int) -> str:
+    correct = CORRECT_COUNTS.get(chat_id, 0)
+    if correct >= 45:
+        return "B2"
+    if correct >= 26:
+        return "B1"
+    if correct >= 11:
+        return "A2"
+    return "A1"
+
+
+def load_by_type_and_level(q_type: str, level: str = "ALL"):
     ensure_questions()
     with open(QUESTIONS_FILE, "r", encoding="utf-8") as f:
         data = json.load(f)
-    return [item for item in data if item.get("type") == q_type]
+    by_type = [item for item in data if item.get("type") == q_type]
+    if level and level != "ALL":
+        filtered = [item for item in by_type if item.get("level") == level]
+        if filtered:
+            return filtered
+    return by_type
 
 
 def pick_unseen(chat_id: int, q_type: str):
-    items = load_by_type(q_type)
+    level = SELECTED_LEVEL.get(chat_id, "ALL")
+    items = load_by_type_and_level(q_type, level)
     if not items:
         return None
-    user_seen = SEEN_IDS.setdefault(chat_id, {}).setdefault(q_type, set())
+    user_seen = SEEN_IDS.setdefault(chat_id, {}).setdefault(f"{q_type}_{level}", set())
     unseen = [x for x in items if x["id"] not in user_seen]
     if not unseen:
         user_seen.clear()
@@ -79,6 +103,32 @@ def pick_unseen(chat_id: int, q_type: str):
     chosen = random.choice(unseen)
     user_seen.add(chosen["id"])
     return chosen
+
+
+def level_keyboard():
+    return InlineKeyboardMarkup(
+        [
+            [
+                InlineKeyboardButton("A1", callback_data="lvl:A1"),
+                InlineKeyboardButton("A2", callback_data="lvl:A2"),
+                InlineKeyboardButton("B1", callback_data="lvl:B1"),
+                InlineKeyboardButton("B2", callback_data="lvl:B2"),
+            ],
+            [InlineKeyboardButton("🔄 Barcha darajalar (ALL)", callback_data="lvl:ALL")],
+        ]
+    )
+
+
+def synthesize_voice_bytes(text: str) -> BytesIO | None:
+    try:
+        buf = BytesIO()
+        tts = gTTS(text=text, lang="en")
+        tts.write_to_fp(buf)
+        buf.seek(0)
+        buf.name = "listening.mp3"
+        return buf
+    except Exception:
+        return None
 
 
 async def send_section_item(chat_id: int, q_type: str, context: ContextTypes.DEFAULT_TYPE):
@@ -100,18 +150,30 @@ async def send_section_item(chat_id: int, q_type: str, context: ContextTypes.DEF
                 parse_mode="HTML",
             )
         elif q_type == "listening":
-            await context.bot.send_message(
-                chat_id=chat_id,
-                text=f"🎧 <b>LISTENING SCRIPT [{item['level']}]</b>\n\n<i>{item['audio_script']}</i>",
-                parse_mode="HTML",
-            )
+            voice_buf = synthesize_voice_bytes(item["audio_script"])
+            if voice_buf is not None:
+                await context.bot.send_voice(
+                    chat_id=chat_id,
+                    voice=voice_buf,
+                    caption=f"🎧 <b>LISTENING [{item['level']}]</b> — Audio xabarni tinglang:",
+                    parse_mode="HTML",
+                )
+            else:
+                await context.bot.send_message(
+                    chat_id=chat_id,
+                    text=(
+                        f"🎧 <b>LISTENING SCRIPT [{item['level']}]</b>\n\n"
+                        f"<i>{item['audio_script']}</i>"
+                    ),
+                    parse_mode="HTML",
+                )
 
         options = list(item["options"])
         random.shuffle(options)
         correct_idx = options.index(item["answer"])
         q_title = f"[{item['level']} • {q_type.upper()}] {item['question']}"[:300]
 
-        await context.bot.send_poll(
+        poll_msg = await context.bot.send_poll(
             chat_id=chat_id,
             question=q_title,
             options=options,
@@ -119,6 +181,11 @@ async def send_section_item(chat_id: int, q_type: str, context: ContextTypes.DEF
             correct_option_id=correct_idx,
             is_anonymous=False,
         )
+        POLL_META[poll_msg.poll.id] = {
+            "chat_id": chat_id,
+            "correct_option_id": correct_idx,
+            "level": item["level"],
+        }
         await context.bot.send_message(
             chat_id=chat_id,
             text="Javobni tanlang va Keyingi savol tugmasini bosing:",
@@ -155,10 +222,14 @@ async def send_section_item(chat_id: int, q_type: str, context: ContextTypes.DEF
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ensure_questions()
+    chat_id = update.effective_chat.id
+    sel_lvl = SELECTED_LEVEL.get(chat_id, "ALL")
+    est_lvl = get_estimated_level(chat_id)
     await update.message.reply_text(
         "Assalomu alaykum! <b>@INGLIZTILICEFR_bot</b> ga xush kelibsiz.\n\n"
-        "Har bir bo‘limda <b>200 tadan</b> (jami 1 000 ta) takrorlanmas CEFR savol va topshiriqlar mavjud.\n"
-        "Quyidagi menyudan bo‘limni tanlang:",
+        f"🎯 Tanlangan filtr: <b>{sel_lvl}</b>\n"
+        f"📈 To‘g‘ri javoblar bo‘yicha taxminiy daraja: <b>{est_lvl}</b>\n\n"
+        "Quyidagi menyudan bo‘lim yoki darajani tanlang:",
         parse_mode="HTML",
         reply_markup=MAIN_MENU,
     )
@@ -180,15 +251,34 @@ async def handle_menu_and_inputs(update: Update, context: ContextTypes.DEFAULT_T
         await send_section_item(chat_id, mapping[text], context)
         return
 
+    if text == "🎯 Daraja":
+        sel_lvl = SELECTED_LEVEL.get(chat_id, "ALL")
+        est_lvl = get_estimated_level(chat_id)
+        await update.message.reply_text(
+            f"🎯 <b>Daraja sozlamasi</b>\n\n"
+            f"Hozirgi tanlov: <b>{sel_lvl}</b>\n"
+            f"To‘g‘ri javoblar bo‘yicha daraja: <b>{est_lvl}</b>\n\n"
+            "Savollarni qaysi daraja bo‘yicha chiqarishni tanlang:",
+            parse_mode="HTML",
+            reply_markup=level_keyboard(),
+        )
+        return
+
     if text == "📊 Statistika":
         seen = SEEN_IDS.get(chat_id, {})
+        est_lvl = get_estimated_level(chat_id)
+        sel_lvl = SELECTED_LEVEL.get(chat_id, "ALL")
+        correct = CORRECT_COUNTS.get(chat_id, 0)
         msg = (
             "📊 <b>Sizning natijalaringiz:</b>\n\n"
-            f"📝 Quiz: {len(seen.get('quiz', []))} / 200\n"
-            f"📖 Reading: {len(seen.get('reading', []))} / 200\n"
-            f"🎧 Listening: {len(seen.get('listening', []))} / 200\n"
-            f"✍️ Writing: {len(seen.get('writing', []))} / 200\n"
-            f"🗣 Speaking: {len(seen.get('speaking', []))} / 200"
+            f"📈 Taxminiy CEFR daraja: <b>{est_lvl}</b>\n"
+            f"🎯 Tanlangan filtr: <b>{sel_lvl}</b>\n"
+            f"✅ To‘g‘ri viktorina javoblari: <b>{correct} ta</b>\n\n"
+            f"📝 Quiz: {len(seen.get(f'quiz_{sel_lvl}', []))}\n"
+            f"📖 Reading: {len(seen.get(f'reading_{sel_lvl}', []))}\n"
+            f"🎧 Listening: {len(seen.get(f'listening_{sel_lvl}', []))}\n"
+            f"✍️ Writing: {len(seen.get(f'writing_{sel_lvl}', []))}\n"
+            f"🗣 Speaking: {len(seen.get(f'speaking_{sel_lvl}', []))}"
         )
         await update.message.reply_text(msg, parse_mode="HTML")
         return
@@ -207,6 +297,18 @@ async def handle_menu_and_inputs(update: Update, context: ContextTypes.DEFAULT_T
         )
 
 
+async def handle_poll_answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    ans = update.poll_answer
+    if not ans or not ans.option_ids:
+        return
+    meta = POLL_META.get(ans.poll_id)
+    if not meta:
+        return
+    if ans.option_ids[0] == meta["correct_option_id"]:
+        chat_id = meta["chat_id"]
+        CORRECT_COUNTS[chat_id] = CORRECT_COUNTS.get(chat_id, 0) + 1
+
+
 async def handle_voice(update: Update, context: ContextTypes.DEFAULT_TYPE):
     chat_id = update.effective_chat.id
     duration = update.message.voice.duration if update.message.voice else 0
@@ -221,11 +323,22 @@ async def handle_voice(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 
-async def handle_next_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
-    q_type = query.data.split(":", 1)[1]
-    await send_section_item(query.message.chat_id, q_type, context)
+    data = query.data or ""
+
+    if data.startswith("next:"):
+        q_type = data.split(":", 1)[1]
+        await send_section_item(query.message.chat_id, q_type, context)
+    elif data.startswith("lvl:"):
+        lvl = data.split(":", 1)[1]
+        chat_id = query.message.chat_id
+        SELECTED_LEVEL[chat_id] = lvl
+        await query.edit_message_text(
+            f"✅ Daraja filtri <b>{lvl}</b> qilib o‘rnatildi. Endi istalgan bo‘limni tanlashingiz mumkin!",
+            parse_mode="HTML",
+        )
 
 
 def main():
@@ -234,7 +347,8 @@ def main():
     app = ApplicationBuilder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("test", lambda u, c: send_section_item(u.effective_chat.id, "quiz", c)))
-    app.add_handler(CallbackQueryHandler(handle_next_callback, pattern="^next:"))
+    app.add_handler(CallbackQueryHandler(handle_callback, pattern="^(next:|lvl:)"))
+    app.add_handler(PollAnswerHandler(handle_poll_answer))
     app.add_handler(MessageHandler(filters.VOICE, handle_voice))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_menu_and_inputs))
     app.run_polling()

@@ -24,9 +24,16 @@ QUIZ_BASE = [
 ]
 
 SUBJECTS = [
-    ("Ali", "he"), ("Sara", "she"), ("Dilshod", "he"), ("Madina", "she"),
-    ("Jasur", "he"), ("Nilufar", "she"), ("Kamol", "he"), ("Zarina", "she"),
-    ("Bekzod", "he"), ("Laylo", "she")
+    ("Ali", "he", "his"),
+    ("Sara", "she", "her"),
+    ("Dilshod", "he", "his"),
+    ("Madina", "she", "her"),
+    ("Jasur", "he", "his"),
+    ("Nilufar", "she", "her"),
+    ("Kamol", "he", "his"),
+    ("Zarina", "she", "her"),
+    ("Bekzod", "he", "his"),
+    ("Laylo", "she", "her"),
 ]
 
 PLACES = [
@@ -42,6 +49,10 @@ PLACES = [
     ("Termez", "07:25 AM", "Platform 5"),
 ]
 
+BOOKS = ["English Grammar", "World History", "Modern Science", "Short Stories", "Computer Basics"]
+FOODS = ["green tea", "fresh coffee", "fruit salad", "vegetable soup", "warm bread"]
+SPORTS = ["swimming", "cycling", "tennis", "running", "chess"]
+
 TOPICS = [
     "daily routine", "favorite food", "hometown", "learning English", "technology",
     "healthy lifestyle", "weekend plans", "traveling", "books and reading", "sports",
@@ -51,6 +62,73 @@ TOPICS = [
 ]
 
 LEVELS = ["A1", "A2", "B1", "B2"]
+
+
+def make_reading_item(i: int) -> dict:
+    name, pron, poss = SUBJECTS[(i - 1) % len(SUBJECTS)]
+    city, time_str, plat = PLACES[(i - 1) % len(PLACES)]
+    book = BOOKS[(i - 1) % len(BOOKS)]
+    drink = FOODS[(i - 1) % len(FOODS)]
+    sport = SPORTS[(i - 1) % len(SPORTS)]
+    lvl = LEVELS[(i - 1) % len(LEVELS)]
+    hour = 7 + (i % 4)
+    pattern = i % 5
+
+    if pattern == 1:
+        passage = (
+            f"{name} wakes up at {hour}:00 AM every weekday and prepares breakfast. "
+            f"Today, {pron} is traveling to {city} by express train at {time_str}. "
+            f"Before leaving, {name} always checks {plat} on the station board."
+        )
+        question = f"Where is {name} traveling today?"
+        options = [city, "Tashkent", "London", "Istanbul"]
+        answer = city
+    elif pattern == 2:
+        passage = (
+            f"Every evening at {hour}:00 PM, {name} sits in the library to read '{book}'. "
+            f"{pron.capitalize()} takes short notes and drinks {drink} while studying. "
+            f"{poss.capitalize()} goal is to finish the chapter before dinner."
+        )
+        question = f"What does {name} drink while studying?"
+        options = [drink, "cold soda", "black tea", "orange juice"]
+        answer = drink
+    elif pattern == 3:
+        passage = (
+            f"On weekends, {name} enjoys {sport} in the local park. "
+            f"{pron.capitalize()} usually practices for one hour in the morning with friends. "
+            f"After that, {pron} goes home to rest and plan the next week."
+        )
+        question = f"What activity does {name} enjoy on weekends?"
+        options = [sport, "painting", "skateboarding", "fishing"]
+        answer = sport
+    elif pattern == 4:
+        passage = (
+            f"{name} works at a small design studio in the city center. "
+            f"In the morning, {pron} checks messages and plans daily tasks. "
+            f"In the afternoon, {pron} meets clients and finishes {poss} project on time."
+        )
+        question = f"When does {name} meet clients?"
+        options = ["In the afternoon", "At midnight", "Early in the morning", "During breakfast"]
+        answer = "In the afternoon"
+    else:
+        passage = (
+            f"Last month, {name} started a new course on '{book}' to improve {poss} skills. "
+            f"{pron.capitalize()} practices every day and asks questions when something is unclear. "
+            f"Now {name} feels much more confident than before."
+        )
+        question = f"Why did {name} start the course on '{book}'?"
+        options = [f"To improve {poss} skills", "To sell old books", "To travel abroad", "To teach a class"]
+        answer = f"To improve {poss} skills"
+
+    return {
+        "id": f"reading_{i}",
+        "type": "reading",
+        "level": lvl,
+        "passage": passage,
+        "question": question,
+        "options": options,
+        "answer": answer,
+    }
 
 
 def build_all():
@@ -70,26 +148,9 @@ def build_all():
             "answer": ans,
         })
 
-    # 2. READING (200 ta)
+    # 2. READING (200 ta — 5 xil mavzu shablonida)
     for i in range(1, 201):
-        name, pron = SUBJECTS[(i - 1) % len(SUBJECTS)]
-        city, time_str, plat = PLACES[(i - 1) % len(PLACES)]
-        lvl = LEVELS[(i - 1) % len(LEVELS)]
-        hour = 7 + (i % 4)
-        passage = (
-            f"{name} wakes up at {hour}:00 AM every weekday and prepares breakfast. "
-            f"Today, {pron} is traveling to {city} by express train at {time_str}. "
-            f"Before leaving, {name} always checks {plat} on the station board."
-        )
-        all_items.append({
-            "id": f"reading_{i}",
-            "type": "reading",
-            "level": lvl,
-            "passage": passage,
-            "question": f"Where is {name} traveling today?",
-            "options": [city, "Tashkent", "London", "Istanbul"],
-            "answer": city,
-        })
+        all_items.append(make_reading_item(i))
 
     # 3. LISTENING (200 ta)
     for i in range(1, 201):

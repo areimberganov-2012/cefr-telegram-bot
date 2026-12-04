@@ -51,7 +51,7 @@ EXACT_TRANSLATIONS = {
     "morning": "ertalab",
     "with friends": "do‘stlari bilan",
     "friends": "do‘stlar",
-    "after that": "shundan keyin",
+    "after that": "shundan so‘ng",
     "goes home to rest": "dam olish uchun uyga qaytadi",
     "goes home": "uyga qaytadi",
     "rest": "dam olish",
@@ -84,6 +84,18 @@ EXACT_TRANSLATIONS = {
 
 SENTENCE_PATTERNS = [
     (
+        r"([a-z]+)\s+works\s+at\s+a\s+small\s+design\s+studio\s+in\s+the\s+city\s+center\.",
+        lambda m: f"{m.group(1).capitalize()} shahar markazidagi kichik dizayn studiyasida ishlaydi.",
+    ),
+    (
+        r"in\s+the\s+morning,\s*(?:she|he)\s+checks\s+messages\s+and\s+plans\s+daily\s+tasks\.",
+        lambda m: "Ertalab u xabarlarni tekshiradi va kundalik vazifalarni rejalashtiradi.",
+    ),
+    (
+        r"in\s+the\s+afternoon,\s*(?:she|he)(?:\s+___)?\s+clients\s+and\s+finishes\s+(?:her|his)\s+project\s+on\s+time\.",
+        lambda m: "Tushdan keyin u mijozlar bilan uchrashadi va loyihasini o‘z vaqtida yakunlaydi.",
+    ),
+    (
         r"on weekends,\s*([a-z]+)\s+enjoys\s+([a-z]+)\s+in the local park\.",
         lambda m: f"Dam olish kunlari {m.group(1).capitalize()} mahalliy bog‘da {EXACT_TRANSLATIONS.get(m.group(2), m.group(2))} bilan shug‘ullanishni yoqtiradi.",
     ),
@@ -112,16 +124,13 @@ SENTENCE_PATTERNS = [
 
 def translate_to_uzbek(text: str) -> str:
     cleaned = text.strip()
-    # Sarlavha yoki ortiqcha belgilarni tozalash
     cleaned = re.sub(r"^Part\s*\d+\s*[—-]\s*Gap-fill:\s*", "", cleaned, flags=re.IGNORECASE).strip()
     lower = re.sub(r"\s+", " ", cleaned.lower()).strip()
 
-    # 1. Bitta so'z yoki ibora
     key_clean = lower.strip(" .!?")
     if key_clean in EXACT_TRANSLATIONS:
         return f"🇺🇿 <b>{cleaned}</b> — <b>{EXACT_TRANSLATIONS[key_clean]}</b>"
 
-    # 2. Gaplarga ajratib, har bir gapni ravon o'zbekcha gapga o'girish va bitta matnga qo'shish
     raw_sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", lower) if s.strip()]
     uz_sentences = []
 
@@ -135,7 +144,6 @@ def translate_to_uzbek(text: str) -> str:
                 break
 
         if not matched:
-            # Agar aniq shablon topilmasa, tanish iboralarni o'zbekchaga almashtirib yaxlit gap yasash
             temp = sent
             for phrase, uz_val in sorted(EXACT_TRANSLATIONS.items(), key=lambda x: len(x[0]), reverse=True):
                 if "..." not in uz_val:

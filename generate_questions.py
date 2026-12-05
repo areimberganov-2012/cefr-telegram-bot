@@ -1,51 +1,145 @@
 import json
 
 QUIZ_BASE = [
-    ("A1", "She ___ to school every day.", ["go", "goes", "going", "gone"], "goes"),
-    ("A1", "There ___ two books on the table.", ["am", "is", "are", "be"], "are"),
-    ("A1", "My brother ___ a doctor.", ["am", "is", "are", "be"], "is"),
-    ("A1", "We ___ football on Sundays.", ["plays", "play", "playing", "played"], "play"),
-    ("A1", "___ you like coffee?", ["Does", "Do", "Is", "Are"], "Do"),
-    ("A1", "This is ___ apple.", ["a", "an", "the", "-"], "an"),
-    ("A2", "I have lived in Tashkent ___ 2020.", ["for", "since", "during", "from"], "since"),
-    ("A2", "Yesterday we ___ to the museum.", ["go", "gone", "went", "going"], "went"),
-    ("A2", "This book is ___ than that one.", ["interesting", "more interesting", "most interesting", "interest"], "more interesting"),
-    ("A2", "She was cooking when I ___ home.", ["arrive", "arrived", "arriving", "arrives"], "arrived"),
-    ("A2", "You ___ wear a seatbelt in the car.", ["must", "can", "may", "might"], "must"),
-    ("A2", "There isn't ___ milk left in the fridge.", ["some", "any", "many", "few"], "any"),
-    ("B1", "If I ___ more time, I would learn German.", ["have", "had", "will have", "am having"], "had"),
-    ("B1", "The report ___ by the manager yesterday.", ["was signed", "signed", "is signing", "has signed"], "was signed"),
-    ("B1", "He suggested ___ earlier to avoid traffic.", ["leave", "to leave", "leaving", "left"], "leaving"),
-    ("B1", "By next year, she ___ her university degree.", ["finishes", "will have finished", "finished", "is finishing"], "will have finished"),
-    ("B1", "Neither Ali nor his friends ___ ready yet.", ["is", "was", "are", "has been"], "are"),
-    ("B1", "I wish I ___ how to drive a car.", ["know", "knew", "known", "am knowing"], "knew"),
-    ("B2", "Hardly ___ the station when the train departed.", ["had I reached", "I had reached", "I reached", "have I reached"], "had I reached"),
-    ("B2", "She acts as though she ___ everything.", ["knows", "knew", "known", "knowing"], "knew"),
-    ("B2", "Had I known about the meeting, I ___ attended.", ["will have", "would have", "would", "had"], "would have"),
-    ("B2", "The project was cancelled ___ lack of funding.", ["because", "due to", "although", "despite of"], "due to"),
-    ("B2", "Not only ___ late, but he also forgot his notes.", ["he was", "was he", "he is", "is he"], "was he"),
-    ("B2", "It's high time we ___ a serious decision.", ["make", "made", "making", "will make"], "made"),
-    # CEFR Paraphrasing & Vocabulary / Gap-fill
-    ("A2", "CEFR Paraphrase: 'The exam is not difficult' means the exam is ___.", ["easy", "expensive", "noisy", "long"], "easy"),
-    ("A2", "CEFR Vocabulary: A person who teaches students is a ___.", ["teacher", "baker", "driver", "plumber"], "teacher"),
-    ("B1", "CEFR Paraphrase: 'I started learning English three years ago' = 'I have been learning English ___ three years.'", ["for", "since", "ago", "by"], "for"),
-    ("B1", "CEFR Gap-fill: 'Although it rained, we went out' is closest in meaning to:", ["Despite the rain, we went out.", "Because it rained, we stayed home.", "We went out before it rained.", "It didn't rain, so we went out."], "Despite the rain, we went out."),
-    ("B1", "CEFR Collocation: Please ___ attention to the instructions.", ["pay", "make", "do", "take"], "pay"),
-    ("B2", "CEFR Paraphrase: 'She refused to accept the offer' is closest to:", ["She turned down the offer.", "She took up the offer.", "She put off the offer.", "She looked after the offer."], "She turned down the offer."),
-    ("B2", "CEFR Idiom/Phrase: 'At the end of the day' usually means:", ["In conclusion / finally", "At midnight", "Every morning", "In the beginning"], "In conclusion / finally"),
+    # A1 - A2 (Asosiy imtihon grammatikasi)
+    ("A1", "Neither the manager nor the assistants ___ aware of the schedule change.", ["were", "was", "is", "be"], "were"),
+    ("A1", "Could you tell me where ___ the nearest bus stop?", ["is", "it is", "does it", "are"], "it is"),
+    ("A2", "By the time we arrived at the hall, the lecture ___.", ["had already started", "has already started", "already starts", "was start"], "had already started"),
+    ("A2", "She apologized ___ arriving late to the seminar.", ["for", "to", "at", "about"], "for"),
+    ("A2", "This task is far ___ than the previous one.", ["more demanding", "demanding", "most demanding", "much demanding"], "more demanding"),
+
+    # B1 - B2 (Haqiqiy CEFR Paraphrasing, Inversion, Conditionals, Collocations)
+    ("B1", "CEFR Paraphrase: 'The company postponed the conference until next month' is closest to:", ["The company put off the conference until next month.", "The company called off the conference permanently.", "The company looked into the conference.", "The company carried out the survey."], "The company put off the conference until next month."),
+    ("B1", "CEFR Gap-fill: ___ having limited resources, the team completed the research ahead of schedule.", ["Despite", "Although", "Because", "Unless"], "Despite"),
+    ("B1", "CEFR Collocation: Public transport can significantly reduce traffic ___ in major cities.", ["congestion", "pollutionist", "hesitation", "prediction"], "congestion"),
+    ("B1", "If candidates ___ their answers carefully, they would avoid avoidable mistakes.", ["reviewed", "review", "will review", "had reviewed"], "reviewed"),
+    ("B1", "The new policy aims to ___ waste and encourage recycling across local districts.", ["minimize", "exaggerate", "complicate", "delay"], "minimize"),
+    ("B2", "Hardly ___ the results when the committee called an emergency meeting.", ["had they announced", "they had announced", "did they announced", "they announced"], "had they announced"),
+    ("B2", "CEFR Paraphrase: 'It is essential that every applicant submit the form on time' means:", ["Every applicant must submit the form on time.", "Applicants may submit the form whenever they wish.", "Submitting the form is optional for applicants.", "The form does not need to be submitted."], "Every applicant must submit the form on time."),
+    ("B2", "Had the municipality invested in renewable energy earlier, air quality ___ by now.", ["would have improved", "will improve", "improved", "had improved"], "would have improved"),
+    ("B2", "CEFR Collocation: The report highlights a strong ___ between screen time and sleep quality.", ["correlation", "contradiction", "reservation", "prohibition"], "correlation"),
+    ("B2", "Not only ___ higher costs, but the delay also damaged the project's reputation.", ["did it incur", "it incurred", "was incurred", "it does incur"], "did it incur"),
+    ("B2", "CEFR Paraphrase: 'Her argument was convincing enough to change their minds' is closest to:", ["Her argument persuaded them to reconsider.", "Her argument confused everyone present.", "Her argument failed to make any sense.", "Her argument ignored the main issue."], "Her argument persuaded them to reconsider."),
 ]
 
-SUBJECTS = [
-    ("Ali", "he", "his"),
-    ("Sara", "she", "her"),
-    ("Dilshod", "he", "his"),
-    ("Madina", "she", "her"),
-    ("Jasur", "he", "his"),
-    ("Nilufar", "she", "her"),
-    ("Kamol", "he", "his"),
-    ("Zarina", "she", "her"),
-    ("Bekzod", "he", "his"),
-    ("Laylo", "she", "her"),
+READING_B1_B2_PASSAGES = [
+    {
+        "level": "B1",
+        "part": 1,
+        "passage": (
+            "<b>Part 1 — Academic & Policy Gap-fill:</b> Many metropolitan authorities are encouraging cyclists "
+            "and pedestrians by creating dedicated lanes and restricting private vehicles in central zones. "
+            "While some shopkeepers initially feared a drop in customers, recent surveys suggest that calmer "
+            "streets often ___ foot traffic and improve the overall appeal of commercial districts."
+        ),
+        "question": "Part 1: Which verb best fits the blank ('often ___ foot traffic')?",
+        "options": ["boost", "conceal", "distract", "suspend"],
+        "answer": "boost",
+    },
+    {
+        "level": "B1",
+        "part": 2,
+        "passage": (
+            "<b>Part 2 — Workplace & Learning Gap-fill:</b> Employees who review complex material in short, "
+            "focused sessions tend to retain information far better than those who cram for hours right before "
+            "an assessment. ___ , taking brief breaks between study blocks helps prevent mental fatigue and "
+            "keeps concentration steady throughout the day."
+        ),
+        "question": "Part 2: Choose the most logical discourse marker for the blank.",
+        "options": ["Furthermore", "Conversely", "Whereas", "Otherwise"],
+        "answer": "Furthermore",
+    },
+    {
+        "level": "B2",
+        "part": 3,
+        "passage": (
+            "<b>Part 3 — Critical Reading & Inference:</b> Although automated translation tools have become "
+            "remarkably fast at handling routine correspondence, specialists warn against relying on them "
+            "uncritically in legal or diplomatic contexts. Subtle shifts in tone, cultural nuance, and "
+            "ambiguous phrasing can easily distort meaning if a human expert does not verify the final text."
+        ),
+        "question": "Part 3: What does the passage imply about automated translation tools?",
+        "options": [
+            "They require human review when nuance and precision are critical.",
+            "They are completely unsuitable for any written communication.",
+            "They eliminate all cultural differences in international texts.",
+            "They are slower than manual translation in everyday emails.",
+        ],
+        "answer": "They require human review when nuance and precision are critical.",
+    },
+    {
+        "level": "B2",
+        "part": 4,
+        "passage": (
+            "<b>Part 4 — Research & Evidence Gap-fill:</b> Long-term studies on urban forestry show that mature "
+            "trees do far more than decorate public squares. By providing shade and releasing moisture into "
+            "the air, they moderate peak summer temperatures, ___ cooling demand in nearby buildings during "
+            "heatwaves."
+        ),
+        "question": "Part 4: Select the phrase that accurately completes the cause-and-effect link.",
+        "options": [
+            "thereby reducing",
+            "in spite of",
+            "regardless of",
+            "contrary to",
+        ],
+        "answer": "thereby reducing",
+    },
+    {
+        "level": "B2",
+        "part": 5,
+        "passage": (
+            "<b>Part 5 — Paraphrase & Argument Analysis:</b> Critics of standardized testing argue that a single "
+            "high-stakes exam rewards test-taking strategies rather than deep analytical mastery. Proponents, "
+            "however, contend that clear, comparable benchmarks help institutions identify skill gaps early "
+            "and maintain consistent standards across different regions."
+        ),
+        "question": "Part 5: What is the main argument made by supporters of standardized tests?",
+        "options": [
+            "They offer uniform standards and reveal learning gaps early.",
+            "They replace the need for classroom instruction entirely.",
+            "They guarantee identical scores across every school.",
+            "They eliminate all exam anxiety among students.",
+        ],
+        "answer": "They offer uniform standards and reveal learning gaps early.",
+    },
+]
+
+READING_A1_A2_PASSAGES = [
+    {
+        "level": "A2",
+        "part": 1,
+        "passage": (
+            "<b>Part 1 — Daily Life & Schedules:</b> Although the train usually departs at 8:15 AM, commuters "
+            "are advised to arrive at least twenty minutes early during winter mornings because icy roads "
+            "and security checks can slow down access to the platforms."
+        ),
+        "question": "Part 1: Why are passengers advised to arrive early in winter?",
+        "options": [
+            "Weather and station checks may cause delays getting to platforms.",
+            "The train schedule changes to 6:00 AM in winter.",
+            "Tickets are no longer sold at the station.",
+            "Trains only run on weekends during winter.",
+        ],
+        "answer": "Weather and station checks may cause delays getting to platforms.",
+    },
+    {
+        "level": "A2",
+        "part": 2,
+        "passage": (
+            "<b>Part 2 — Notice & Instructions:</b> Please note that quiet study zones on the third floor "
+            "are reserved for individual reading and exam preparation. Group discussions and phone calls "
+            "should take place in the ground-floor lounge so other visitors are not disturbed."
+        ),
+        "question": "Part 2: Where should students go if they want to discuss a project together?",
+        "options": [
+            "To the ground-floor lounge",
+            "To the third-floor quiet zone",
+            "To the main entrance desk",
+            "To the basement archive",
+        ],
+        "answer": "To the ground-floor lounge",
+    },
 ]
 
 PLACES = [
@@ -54,179 +148,69 @@ PLACES = [
     ("Khiva", "08:45 AM", "Platform 2"),
     ("Fergana", "02:20 PM", "Platform 4"),
     ("Andijan", "04:10 PM", "Platform 5"),
-    ("Namangan", "06:00 PM", "Platform 2"),
-    ("Nukus", "09:05 AM", "Platform 1"),
-    ("Navoi", "01:40 PM", "Platform 3"),
-    ("Karshi", "03:50 PM", "Platform 4"),
-    ("Termez", "07:25 AM", "Platform 5"),
 ]
 
-BOOKS = ["English Grammar", "World History", "Modern Science", "Short Stories", "Computer Basics"]
-FOODS = ["green tea", "fresh coffee", "fruit salad", "vegetable soup", "warm bread"]
-SPORTS = ["swimming", "cycling", "tennis", "running", "chess"]
-
-TOPICS = [
-    "daily routine", "favorite food", "hometown", "learning English", "technology",
-    "healthy lifestyle", "weekend plans", "traveling", "books and reading", "sports",
-    "friendship", "family traditions", "time management", "online education", "environment",
-    "future career", "music and movies", "shopping habits", "public transport", "seasons and weather",
-    "mobile phones", "teamwork", "holiday memories", "cooking at home", "city vs village"
-]
-
-# Multilevel Speaking uslubidagi maxsus savollar banki (Part 1, Part 2, Part 3)
-SPEAKING_PART1_BANK = [
-    ("A1", "What is your name and where are you from? Tell me a little about your home.", 30),
-    ("A1", "What do you usually do in the morning on a weekday?", 30),
-    ("A2", "What kind of food do you enjoy eating with your family and why?", 40),
-    ("A2", "How do you usually spend your weekends or free time?", 40),
-    ("B1", "How long have you been studying English, and what is the hardest part for you?", 45),
-    ("B1", "Do you prefer reading books or watching movies? Why?", 45),
-    ("B2", "How has technology changed the way people communicate in your country?", 60),
-    ("B2", "What qualities make a good teacher or mentor in your opinion?", 60),
-]
-
-SPEAKING_PART2_BANK = [
-    ("A2", "Look at a busy train station scene in your mind: describe the people, what they are doing, and how the place feels.", 45),
-    ("A2", "Describe a student studying at a desk with books and a notebook. What is happening in the scene?", 45),
-    ("B1", "Describe a crowded city street or market: mention the activities, transport, and atmosphere.", 60),
-    ("B1", "Describe a family or friends having a meal together. What details show their mood?", 60),
-    ("B2", "Describe a modern library or co-working space: explain how people use it and what atmosphere it creates.", 75),
-    ("B2", "Describe an outdoor sports event or park gathering: talk about the participants, actions, and energy.", 75),
-]
-
-SPEAKING_PART3_BANK = [
-    ("A2", "Compare traveling by train with traveling by bus. Which one do you think is better and why?", 50),
-    ("B1", "Compare studying in a classroom with studying online. What are the main differences?", 60),
-    ("B1", "Compare living in a big city with living in a small town or village.", 60),
-    ("B2", "Compare shopping in physical stores with shopping online. Which has more advantages for consumers?", 75),
-    ("B2", "Compare working alone on a project with working in a team. When is each approach more effective?", 75),
-]
-
-# Multilevel Achiever uslubidagi Writing savollar banki (Part 1 & Part 2)
-WRITING_PART1_BANK = [
-    ("A1", "Part 1 (Short Message): Write a short text to your friend about your favorite day of the week. Say what you do and who you are with.", 45),
-    ("A2", "Part 1 (Informal Email): Write an email to your friend inviting them to visit your city next weekend. Suggest two activities and a meeting time.", 75),
-    ("B1", "Part 1 (Email / Complaint or Request): Write an email to a course coordinator asking about schedule changes and requesting extra practice materials.", 100),
-    ("B2", "Part 1 (Formal / Semi-formal Letter): Write a letter to a local library or club suggesting improvements to study facilities and opening hours.", 120),
-]
-
-WRITING_PART2_BANK = [
-    ("A2", "Part 2 (Short Opinion): Do you think students should use smartphones at school? Give two reasons.", 85),
-    ("B1", "Part 2 (Opinion Essay): Some people think learning a foreign language is easier at a young age, while others disagree. What is your opinion?", 130),
-    ("B1", "Part 2 (Advantages & Disadvantages): What are the advantages and disadvantages of using public transport every day?", 130),
-    ("B2", "Part 2 (Argumentative Essay): Many people believe that remote work improves work-life balance, but others feel it reduces teamwork. Discuss both views and give your opinion.", 170),
-]
-
-LEVELS = ["A1", "A2", "B1", "B2"]
+BOOKS = ["Academic Writing", "Applied Economics", "Cognitive Psychology", "Urban Planning"]
+LEVELS = ["B1", "B2", "B2", "B1"]
 
 
 def make_reading_item(i: int) -> dict:
-    name, pron, poss = SUBJECTS[(i - 1) % len(SUBJECTS)]
-    city, time_str, plat = PLACES[(i - 1) % len(PLACES)]
-    book = BOOKS[(i - 1) % len(BOOKS)]
-    drink = FOODS[(i - 1) % len(FOODS)]
-    sport = SPORTS[(i - 1) % len(SPORTS)]
-    lvl = LEVELS[(i - 1) % len(LEVELS)]
-    hour = 7 + (i % 4)
-    part_num = ((i - 1) % 5) + 1
-
-    if part_num == 1:
-        passage = (
-            f"<b>Part 1 — Gap-fill:</b> {name} wakes up at {hour}:00 AM every weekday and ___ breakfast. "
-            f"Today, {pron} is traveling to {city} by express train at {time_str}. "
-            f"Before leaving, {name} always checks {plat} on the station board."
-        )
-        question = "Part 1: Fill in the blank ('___ breakfast')."
-        options = ["prepares", "prepare", "preparing", "prepared"]
-        answer = "prepares"
-    elif part_num == 2:
-        passage = (
-            f"<b>Part 2 — Gap-fill:</b> Every evening at {hour}:00 PM, {name} sits in the library to read '{book}'. "
-            f"{pron.capitalize()} takes short notes ___ drinks {drink} while studying. "
-            f"{poss.capitalize()} goal is to finish the chapter before dinner."
-        )
-        question = "Part 2: Choose the best linking word for the blank."
-        options = ["and", "but", "unless", "although"]
-        answer = "and"
-    elif part_num == 3:
-        passage = (
-            f"<b>Part 3 — Gap-fill:</b> On weekends, {name} enjoys {sport} in the local park. "
-            f"{pron.capitalize()} usually practices for one hour in the morning ___ friends. "
-            f"After that, {pron} goes home to rest and plan the next week."
-        )
-        question = "Part 3: Choose the correct preposition ('___ friends')."
-        options = ["with", "from", "without", "over"]
-        answer = "with"
-    elif part_num == 4:
-        passage = (
-            f"<b>Part 4 — Gap-fill:</b> {name} works at a small design studio in the city center. "
-            f"In the morning, {pron} checks messages and plans daily tasks. "
-            f"In the afternoon, {pron} ___ clients and finishes {poss} project on time."
-        )
-        question = "Part 4: Fill in the blank ('___ clients')."
-        options = ["meets", "meet", "meeting", "met"]
-        answer = "meets"
+    # Ko'proq B1/B2 CEFR matnlari, ozroq A2 matnlar
+    if i % 5 == 0:
+        base = READING_A1_A2_PASSAGES[(i // 5) % len(READING_A1_A2_PASSAGES)]
     else:
-        passage = (
-            f"<b>Part 5 — Gap-fill:</b> Last month, {name} started a new course on '{book}' to improve {poss} skills. "
-            f"{pron.capitalize()} practices every day and asks questions ___ something is unclear. "
-            f"Now {name} feels much more confident than before."
-        )
-        question = "Part 5: Choose the correct word ('___ something is unclear')."
-        options = ["whenever", "although", "instead", "despite"]
-        answer = "whenever"
+        base = READING_B1_B2_PASSAGES[(i - 1) % len(READING_B1_B2_PASSAGES)]
+
+    variant = (i - 1) // len(READING_B1_B2_PASSAGES) + 1
+    q_text = base["question"] if variant == 1 else f"[Set {variant}] {base['question']}"
 
     return {
         "id": f"reading_{i}",
         "type": "reading",
-        "level": lvl,
-        "passage": passage,
-        "question": question,
-        "options": options,
-        "answer": answer,
+        "level": base["level"],
+        "passage": base["passage"],
+        "question": q_text,
+        "options": list(base["options"]),
+        "answer": base["answer"],
     }
 
 
 def make_listening_item(i: int) -> dict:
-    name, pron, poss = SUBJECTS[(i - 1) % len(SUBJECTS)]
     city, time_str, plat = PLACES[(i - 1) % len(PLACES)]
     book = BOOKS[(i - 1) % len(BOOKS)]
-    drink = FOODS[(i - 1) % len(FOODS)]
-    sport = SPORTS[(i - 1) % len(SPORTS)]
     lvl = LEVELS[(i - 1) % len(LEVELS)]
-    gate = (i % 9) + 1
     part_num = ((i - 1) % 6) + 1
 
     if part_num == 1:
-        script = f"Attention passengers: The train to {city} leaves at {time_str} from {plat}, Gate {gate}."
-        question = f"Part 1: What time does the train to {city} leave?"
-        options = [time_str, "07:00 AM", "05:45 PM", "09:30 PM"]
-        answer = time_str
+        script = f"Attention passengers: Due to track maintenance, the {time_str} departure to {city} has been reassigned to {plat}."
+        question = f"Part 1: Why has the departure to {city} been moved to {plat}?"
+        options = ["Because of track maintenance", "Because the train was cancelled", "Because ticket prices changed", "Because of a holiday schedule"]
+        answer = "Because of track maintenance"
     elif part_num == 2:
-        script = f"Hi {name}, I am at the cafe near the station. I ordered {drink} and a sandwich while waiting for you."
-        question = f"Part 2: What did the speaker order at the cafe?"
-        options = [drink, "cold soda", "black tea", "orange juice"]
-        answer = drink
+        script = f"Speaker A: I wanted to register for the '{book}' seminar, but the morning group is full. Speaker B: There are still two seats left in the evening session."
+        question = "Part 2: What does Speaker B indicate about the evening session?"
+        options = ["A few spots are still available", "It has already been cancelled", "It costs twice as much", "It is only for graduate students"]
+        answer = "A few spots are still available"
     elif part_num == 3:
-        script = f"Hello {name}, our {sport} club session starts at 4:00 PM at the sports center. Please bring water."
-        question = f"Part 3: Which club session is mentioned?"
-        options = [sport, "painting", "chess", "cooking"]
-        answer = sport
+        script = f"Good morning everyone. Before we begin today's lecture on '{book}', please turn your phones to silent and keep questions until the final ten minutes."
+        question = "Part 3: When are participants asked to ask their questions?"
+        options = ["During the last ten minutes", "Before the lecture begins", "Right after the introduction", "Via email next week"]
+        answer = "During the last ten minutes"
     elif part_num == 4:
-        script = f"Welcome to the library workshop on '{book}'. Today we focus on practical examples and note-taking."
-        question = f"Part 4: What is the main focus of today's workshop?"
-        options = ["Practical examples and note-taking", "Selling old books", "Buying tickets", "Weather forecast"]
-        answer = "Practical examples and note-taking"
+        script = f"In our recent survey on '{book}', most respondents agreed that practical case studies improved their understanding more than theory alone."
+        question = "Part 4: What finding is highlighted from the survey?"
+        options = ["Case studies aided comprehension more than theory alone", "Respondents disliked the survey topic", "Theory was preferred over practice", "No clear conclusion was reached"]
+        answer = "Case studies aided comprehension more than theory alone"
     elif part_num == 5:
-        script = f"Good morning. {name} called to say {pron} will arrive 15 minutes late because of city traffic."
-        question = f"Part 5: Why will {name} arrive late?"
-        options = ["Because of city traffic", "Because of train delay", "Because of bad weather", "Because of an exam"]
-        answer = "Because of city traffic"
+        script = f"Excuse me, does the express bus to {city} stop near the central library? Only on weekdays; on Sundays it takes the ring road instead."
+        question = "Part 5: How does the Sunday route differ from weekday service?"
+        options = ["It uses the ring road instead", "It runs every five minutes", "It skips the final stop", "It requires a special pass"]
+        answer = "It uses the ring road instead"
     else:
-        script = f"Reminder: Please submit your '{book}' assignment before Friday evening. Late submissions will not be graded."
-        question = f"Part 6: When is the deadline for the assignment?"
-        options = ["Before Friday evening", "On Monday morning", "Next month", "Tomorrow noon"]
-        answer = "Before Friday evening"
+        script = f"Reminder: Draft outlines for the '{book}' assignment are due on Thursday, while the completed essay must be uploaded by Monday noon."
+        question = "Part 6: What is due on Thursday?"
+        options = ["Draft outlines", "The completed essay", "Oral presentations", "Peer feedback forms"]
+        answer = "Draft outlines"
 
     return {
         "id": f"listening_{i}",
@@ -242,17 +226,28 @@ def make_listening_item(i: int) -> dict:
 def make_writing_item(i: int) -> dict:
     part_num = ((i - 1) % 2) + 1
     if part_num == 1:
-        lvl, prompt, min_w = WRITING_PART1_BANK[(i - 1) % len(WRITING_PART1_BANK)]
-        tip = "Use a clear greeting, answer every part of the prompt, and end politely."
+        lvl = "B1" if i % 2 == 1 else "B2"
+        prompt = (
+            "<b>Part 1 (Formal / Semi-formal Email):</b> Write an email to a course director explaining that a scheduled "
+            "exam date clashes with an official commitment. Politely request an alternative arrangement and propose two solutions."
+        )
+        min_w = 130
+        tip = "Use polite formal register (Dear ..., I am writing to inquire..., Would it be possible...), state the conflict clearly, and offer solutions."
     else:
-        lvl, prompt, min_w = WRITING_PART2_BANK[(i - 1) % len(WRITING_PART2_BANK)]
-        tip = "Structure into paragraphs (Introduction, Body 1, Body 2, Conclusion) and use linking words."
+        lvl = "B2"
+        prompt = (
+            "<b>Part 2 (CEFR Opinion / Argumentative Essay):</b> Some people argue that universities should prioritize "
+            "practical job skills over broad theoretical knowledge, while others believe strong fundamentals are essential "
+            "for long-term adaptability. Discuss both views and give your own well-reasoned opinion."
+        )
+        min_w = 180
+        tip = "Write 4 clear paragraphs (Introduction, View 1 & counter-point, View 2 & your stance, Conclusion) with cohesive devices."
 
     return {
         "id": f"writing_{i}",
         "type": "writing",
         "level": lvl,
-        "prompt": f"<b>{prompt}</b>",
+        "prompt": prompt,
         "min_words": min_w,
         "tip": tip,
     }
@@ -261,14 +256,28 @@ def make_writing_item(i: int) -> dict:
 def make_speaking_item(i: int) -> dict:
     part_num = ((i - 1) % 3) + 1
     if part_num == 1:
-        lvl, text_p, sec = SPEAKING_PART1_BANK[(i - 1) % len(SPEAKING_PART1_BANK)]
-        prompt = f"<b>Part 1 (Interview / Personal Questions):</b> {text_p}"
+        lvl = "B1"
+        prompt = (
+            "<b>Part 1 (Personal & Analytical Questions):</b> How do you manage your time when preparing for an "
+            "important exam or deadline, and what study strategy has proven most effective for you?"
+        )
+        sec = 60
     elif part_num == 2:
-        lvl, text_p, sec = SPEAKING_PART2_BANK[(i - 1) % len(SPEAKING_PART2_BANK)]
-        prompt = f"<b>Part 2 (Describe a Scene / Situation):</b> {text_p}"
+        lvl = "B2"
+        prompt = (
+            "<b>Part 2 (Describe & Interpret a Complex Scene):</b> Imagine a busy urban transit hub during rush hour "
+            "alongside a quiet university reading room. Describe the contrasts in pace, behavior, and atmosphere, "
+            "and explain what each environment demands from people."
+        )
+        sec = 75
     else:
-        lvl, text_p, sec = SPEAKING_PART3_BANK[(i - 1) % len(SPEAKING_PART3_BANK)]
-        prompt = f"<b>Part 3 (Comparison & Discussion):</b> {text_p}"
+        lvl = "B2"
+        prompt = (
+            "<b>Part 3 (Critical Comparison & Discussion):</b> Compare relying on digital tools for language learning "
+            "with practicing structured conversation and reading authentic texts. Evaluate the strengths and "
+            "limitations of each approach for reaching B2 proficiency."
+        )
+        sec = 90
 
     return {
         "id": f"speaking_{i}",
@@ -282,7 +291,6 @@ def make_speaking_item(i: int) -> dict:
 def build_all():
     all_items = []
 
-    # 1. QUIZ + CEFR PARAPHRASE / COLLOCATION (200 ta)
     for i in range(1, 201):
         base = QUIZ_BASE[(i - 1) % len(QUIZ_BASE)]
         lvl, q_text, opts, ans = base
@@ -292,23 +300,19 @@ def build_all():
             "type": "quiz",
             "level": lvl,
             "question": f"[#{i}] {q_text}" if variant > 1 else q_text,
-            "options": opts,
+            "options": list(opts),
             "answer": ans,
         })
 
-    # 2. READING — Part 1..5 (200 ta)
     for i in range(1, 201):
         all_items.append(make_reading_item(i))
 
-    # 3. LISTENING — Part 1..6 (200 ta)
     for i in range(1, 201):
         all_items.append(make_listening_item(i))
 
-    # 4. WRITING — Part 1..2 Multilevel Achiever (200 ta)
     for i in range(1, 201):
         all_items.append(make_writing_item(i))
 
-    # 5. SPEAKING — Part 1..3 Multilevel Speaking (200 ta)
     for i in range(1, 201):
         all_items.append(make_speaking_item(i))
 

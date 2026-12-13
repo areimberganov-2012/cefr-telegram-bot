@@ -1,273 +1,192 @@
-import http.server
-from io import BytesIO
-import json
 import os
 import random
-import re
-import socketserver
-import threading
-from gtts import gTTS
-from telegram import (
-    InlineKeyboardButton,
-    InlineKeyboardMarkup,
-    Poll,
-    ReplyKeyboardMarkup,
-    Update,
-)
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
     ApplicationBuilder,
-    CallbackQueryHandler,
     CommandHandler,
-    ContextTypes,
+    CallbackQueryHandler,
     MessageHandler,
-    PollAnswerHandler,
+    ContextTypes,
     filters,
 )
 
-BOT_TOKEN = os.getenv("BOT_TOKEN", "9036499463:AAG4d-CZyf0y-QOW5pGa_LxkxLNyVVR1xRw")
-QUESTIONS_FILE = "questions.json"
+BOT_TOKEN = os.getenv("BOT_TOKEN", "TOKENINGIZNI_BU_YERGA_YOZING")
 
-SEEN_IDS = {}
-ACTIVE_MODE = {}
-SELECTED_LEVEL = {}
-CORRECT_COUNTS = {}
-POLL_META = {}
-WAITING_READING_TRANSLATION = {}
-
-MAIN_MENU = ReplyKeyboardMarkup(
-    [
-        ["📝 Quiz (Grammar/Vocab)", "📖 Reading"],
-        ["🎧 Listening", "✍️ Writing"],
-        ["🗣 Speaking", "🎯 Daraja"],
-        ["📊 Statistika"],
+# Har bir bo'lim va daraja uchun CEFR uslubidagi savollar bazasi
+# Buni xohlaganingizcha kengaytirib, 200+ savolga yetkazishingiz mumkin
+QUESTION_BANK = {
+    "reading": [
+        {
+            "id": "r1",
+            "level": "B1",
+            "part": "Part 2",
+            "text": (
+                "Urban commuters increasingly rely on electric scooters for short trips, "
+                "yet municipal authorities warn that reckless parking on narrow pavements "
+                "creates hazards for pedestrians with visual impairments."
+            ),
+            "question": "What main concern do municipal authorities highlight?",
+            "options": [
+                "Electric scooters are too expensive to maintain",
+                "Improper parking obstructs pedestrians on sidewalks",
+                "Commuters avoid using scooters during rush hour",
+                "City councils plan to ban all electric vehicles",
+            ],
+            "answer": 1,
+            "vocab_note": (
+                "• <b>commuters</b> — ishga/o‘qishga qatnovchilar\n"
+                "• <b>reckless</b> — ehtiyotsiz, o‘ylamay qilingan\n"
+                "• <b>pavements</b> — piyodalar yo‘laklari (troatuar)\n"
+                "• <b>hazards</b> — xavf-xatarlar"
+            ),
+        },
+        {
+            "id": "r2",
+            "level": "B2",
+            "part": "Part 4",
+            "text": (
+                "Although remote work initially promised unprecedented flexibility, many "
+                "employees report that blurred boundaries between professional duties and "
+                "personal time have led to chronic fatigue rather than higher well-being."
+            ),
+            "question": "What paradox does the passage point out about remote work?",
+            "options": [
+                "Flexibility has paradoxically caused ongoing exhaustion for many workers",
+                "Companies require longer office hours than before the pandemic",
+                "Employees prefer commuting over working from home",
+                "Remote roles offer fewer opportunities for career growth",
+            ],
+            "answer": 0,
+            "vocab_note": (
+                "• <b>unprecedented</b> — misli ko‘rilmagan, avval uchramagan\n"
+                "• <b>blurred boundaries</b> — noaniq/xiralashgan chegaralar\n"
+                "• <b>chronic fatigue</b> — surunkali charchoq"
+            ),
+        },
     ],
-    resize_keyboard=True,
-)
-
-EXACT_TRANSLATIONS = {
-    "wakes up": "uyg‘onadi",
-    "wake up": "uyg‘onmoq",
-    "wakes": "uyg‘onadi",
-    "every weekday": "har ish kuni",
-    "prepares breakfast": "nonushta tayyorlaydi",
-    "prepare breakfast": "nonushta tayyorlamoq",
-    "breakfast": "nonushta",
-    "is traveling to": "...ga safar qilmoqda",
-    "traveling": "sayohat qilmoqda",
-    "express train": "tezkor poyezd",
-    "train": "poyezd",
-    "before leaving": "ketishdan oldin",
-    "before": "oldin",
-    "always": "har doim",
-    "checks": "tekshiradi",
-    "check": "tekshirmoq",
-    "on the station board": "bekat jadvalidan",
-    "station": "bekat",
-    "board": "jadval",
-    "every evening": "har oqshom",
-    "sits in the library": "kutubxonada o‘tiradi",
-    "library": "kutubxona",
-    "read": "o‘qish",
-    "takes short notes": "qisqa qaydlar oladi",
-    "drinks green tea": "ko‘k choy ichadi",
-    "drinks fresh coffee": "yangi qahva ichadi",
-    "drinks": "ichadi",
-    "while studying": "o‘qiyotgan paytda",
-    "studying": "o‘qish",
-    "goal is to finish": "maqsadi ... tugatish",
-    "chapter": "bob",
-    "before dinner": "kechki ovqatdan oldin",
-    "dinner": "kechki ovqat",
-    "on weekends": "dam olish kunlari",
-    "weekends": "dam olish kunlari",
-    "enjoys": "yoqtiradi",
-    "enjoy": "yoqtirmoq",
-    "swimming": "suzish",
-    "cycling": "velosport",
-    "tennis": "tennis",
-    "running": "yugurish",
-    "chess": "shaxmat",
-    "in the local park": "mahalliy bog‘da",
-    "local park": "mahalliy bog‘",
-    "usually": "odatda",
-    "practices": "mashq qiladi",
-    "practice": "mashq qilmoq",
-    "for one hour": "bir soat davomida",
-    "in the morning": "ertalab",
-    "morning": "ertalab",
-    "with friends": "do‘stlari bilan",
-    "friends": "do‘stlar",
-    "after that": "shundan so‘ng",
-    "goes home to rest": "dam olish uchun uyga qaytadi",
-    "goes home": "uyga qaytadi",
-    "rest": "dam olish",
-    "plan the next week": "keyingi haftani rejalashtiradi",
-    "next week": "keyingi hafta",
-    "works at a small design studio": "kichik dizayn studiyasida ishlaydi",
-    "in the city center": "shahar markazida",
-    "checks messages": "xabarlarni tekshiradi",
-    "plans daily tasks": "kundalik vazifalarni rejalashtiradi",
-    "in the afternoon": "tushdan keyin",
-    "afternoon": "tushdan keyin",
-    "meets clients": "mijozlar bilan uchrashadi",
-    "finishes project on time": "loyihani o‘z vaqtida yakunlaydi",
-    "last month": "o‘tgan oy",
-    "started a new course": "yangi kurs boshladi",
-    "to improve skills": "ko‘nikmalarini oshirish uchun",
-    "improve": "yaxshilamoq",
-    "skills": "ko‘nikmalar",
-    "practices every day": "har kuni mashq qiladi",
-    "asks questions": "savollar beradi",
-    "when something is unclear": "biror narsa tushunarsiz bo‘lganda",
-    "feels much more confident": "o‘zini ancha ishonchli his qiladi",
-    "confident": "ishonchli",
-    "than before": "avvalgidan ko‘ra",
-    "whenever": "har safar ... da",
-    "although": "garchi",
-    "despite": "qaramay",
-    "instead": "o‘rniga",
+    "listening": [
+        {
+            "id": "l1",
+            "level": "B1",
+            "part": "Part 1 (Audio Transcript / Multilevel Style)",
+            "text": (
+                "[Audio Script]: \"Good morning, passengers. Due to signal maintenance near "
+                "Central Station, the 8:15 express train to Northgate will depart from "
+                "Platform 4 instead of Platform 2 and make one additional stop.\""
+            ),
+            "question": "What has changed for passengers taking the 8:15 train?",
+            "options": [
+                "The train has been cancelled until afternoon",
+                "It leaves from a different platform and adds a stop",
+                "Tickets must be bought again at the station",
+                "The train will skip Northgate completely",
+            ],
+            "answer": 1,
+            "vocab_note": (
+                "• <b>signal maintenance</b> — signallarga texnik xizmat ko‘rsatish\n"
+                "• <b>depart</b> — jo‘nab ketmoq\n"
+                "• <b>additional stop</b> — qo‘shimcha bekat"
+            ),
+        },
+        {
+            "id": "l2",
+            "level": "B2",
+            "part": "Part 3 (Lecture Extract)",
+            "text": (
+                "[Audio Script]: \"While archival records confirm that the harbor flourished "
+                "in the eighteenth century, silting gradually restricted larger vessels, "
+                "shifting trade overland within two decades.\""
+            ),
+            "question": "Why did sea trade at the harbor decline over twenty years?",
+            "options": [
+                "A severe storm destroyed the main docks",
+                "Accumulated silt prevented bigger ships from entering",
+                "Nearby towns imposed heavy taxes on foreign ships",
+                "Railways were built directly to the harbor",
+            ],
+            "answer": 1,
+            "vocab_note": (
+                "• <b>flourished</b> — gullab-yashnagan, rivojlangan\n"
+                "• <b>silting</b> — loyqa/qum bosishi (sayozlashuv)\n"
+                "• <b>vessels</b> — kemalar"
+            ),
+        },
+    ],
+    "speaking": [
+        {
+            "id": "s1",
+            "level": "B1",
+            "part": "Part 1.2 (Comparing & Opinion)",
+            "prompt": (
+                "Compare studying in a quiet library with studying at home with family around. "
+                "Which environment helps you concentrate better, and why? (Speak for ~45–60 sec)"
+            ),
+            "sample_points": (
+                "• <b>Key structure:</b> State preference → give 2 clear reasons → contrast with the other option.\n"
+                "• <b>Useful phrases:</b> <i>\"On the one hand...\", \"What makes a real difference is...\", \"In contrast...\"</i>"
+            ),
+        },
+        {
+            "id": "s2",
+            "level": "C1",
+            "part": "Part 3 (Abstract Discussion)",
+            "prompt": (
+                "To what extent should public funding prioritize technological innovation over "
+                "preserving cultural heritage? Defend your stance with concrete examples."
+            ),
+            "sample_points": (
+                "• <b>Key structure:</b> Nuanced thesis → economic/future argument → cultural identity nuance → balanced conclusion.\n"
+                "• <b>Useful phrases:</b> <i>\"While cutting-edge research drives...\", \"Neglecting heritage risks eroding...\"</i>"
+            ),
+        },
+    ],
+    "writing": [
+        {
+            "id": "w1",
+            "level": "B2",
+            "part": "Task 2 (Opinion / Argumentative)",
+            "prompt": (
+                "Some people believe standardized exams accurately measure language proficiency, "
+                "while others argue they only test exam technique. Discuss both views and give "
+                "your opinion. (Write ~150–180 words)"
+            ),
+            "criteria": (
+                "• <b>Checklist:</b> Clear position in intro, two developed body paragraphs, "
+                "cohesive linkers (<i>however, conversely, consequently</i>), accurate B2+ lexis."
+            ),
+        },
+    ],
 }
 
-SENTENCE_PATTERNS = [
-    (
-        r"([a-z]+)\s+works\s+at\s+a\s+small\s+design\s+studio\s+in\s+the\s+city\s+center\.",
-        lambda m: f"{m.group(1).capitalize()} shahar markazidagi kichik dizayn studiyasida ishlaydi.",
-    ),
-    (
-        r"in\s+the\s+morning,\s*(?:she|he)\s+checks\s+messages\s+and\s+plans\s+daily\s+tasks\.",
-        lambda m: "Ertalab u xabarlarni tekshiradi va kundalik vazifalarni rejalashtiradi.",
-    ),
-    (
-        r"in\s+the\s+afternoon,\s*(?:she|he)(?:\s+___)?\s+clients\s+and\s+finishes\s+(?:her|his)\s+project\s+on\s+time\.",
-        lambda m: "Tushdan keyin u mijozlar bilan uchrashadi va loyihasini o‘z vaqtida yakunlaydi.",
-    ),
-    (
-        r"on weekends,\s*([a-z]+)\s+enjoys\s+([a-z]+)\s+in the local park\.",
-        lambda m: f"Dam olish kunlari {m.group(1).capitalize()} mahalliy bog‘da {EXACT_TRANSLATIONS.get(m.group(2), m.group(2))} bilan shug‘ullanishni yoqtiradi.",
-    ),
-    (
-        r"(?:she|he)\s+usually\s+practices\s+for\s+one\s+hour\s+in\s+the\s+morning(?:\s+___)?\s+friends\.",
-        lambda m: "U odatda ertalab bir soat davomida do‘stlari bilan mashq qiladi.",
-    ),
-    (
-        r"after\s+that,\s*(?:she|he)\s+goes\s+home\s+to\s+rest\s+and\s+plan\s+the\s+next\s+week\.",
-        lambda m: "Shundan so‘ng u dam olish va keyingi haftani rejalashtirish uchun uyga qaytadi.",
-    ),
-    (
-        r"([a-z]+)\s+wakes\s+up\s+at\s+([0-9:]+(?:\s*[ap]m)?)\s+every\s+weekday\s+and\s+prepares\s+breakfast\.",
-        lambda m: f"{m.group(1).capitalize()} har ish kuni soat {m.group(2)} da uyg‘onadi va nonushta tayyorlaydi.",
-    ),
-    (
-        r"today,\s*(?:he|she)\s+is\s+traveling\s+to\s+([a-z]+)\s+by\s+express\s+train\s+at\s+([0-9:]+\s*[ap]m)\.",
-        lambda m: f"Bugun u soat {m.group(2)} da tezkor poyezdda {m.group(1).capitalize()}ga safar qilmoqda.",
-    ),
-    (
-        r"before\s+leaving,\s*([a-z]+)\s+always\s+checks\s+([a-z0-9\s]+?)\s+on\s+the\s+station\s+board\.",
-        lambda m: f"Ketishdan oldin {m.group(1).capitalize()} bekat jadvalidan {m.group(2).strip()}ni doim tekshiradi.",
-    ),
-]
 
-
-def translate_to_uzbek(text: str) -> str:
-    cleaned = text.strip()
-    cleaned = re.sub(r"^Part\s*\d+\s*[—-]\s*Gap-fill:\s*", "", cleaned, flags=re.IGNORECASE).strip()
-    lower = re.sub(r"\s+", " ", cleaned.lower()).strip()
-
-    key_clean = lower.strip(" .!?")
-    if key_clean in EXACT_TRANSLATIONS:
-        return f"🇺🇿 <b>{cleaned}</b> — <b>{EXACT_TRANSLATIONS[key_clean]}</b>"
-
-    raw_sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", lower) if s.strip()]
-    uz_sentences = []
-
-    for sent in raw_sentences:
-        matched = False
-        for pattern, builder in SENTENCE_PATTERNS:
-            m = re.match(pattern, sent)
-            if m:
-                uz_sentences.append(builder(m))
-                matched = True
-                break
-
-        if not matched:
-            temp = sent
-            for phrase, uz_val in sorted(EXACT_TRANSLATIONS.items(), key=lambda x: len(x[0]), reverse=True):
-                if "..." not in uz_val:
-                    temp = re.sub(rf"\b{re.escape(phrase)}\b", uz_val, temp)
-            temp = temp.replace("___", "...").strip()
-            if temp:
-                temp = temp[0].upper() + temp[1:]
-                if temp[-1] not in ".!?":
-                    temp += "."
-                uz_sentences.append(temp)
-
-    joined_uz = " ".join(uz_sentences)
-    return (
-        f"🇺🇿 <b>Tarjima:</b>\n"
-        f"{joined_uz}"
+def get_user_stats(context: ContextTypes.DEFAULT_TYPE) -> dict:
+    return context.user_data.setdefault(
+        "stats",
+        {
+            "correct": 0,
+            "wrong": 0,
+            "by_section": {
+                "reading": {"correct": 0, "wrong": 0},
+                "listening": {"correct": 0, "wrong": 0},
+                "speaking": {"correct": 0, "wrong": 0},
+                "writing": {"correct": 0, "wrong": 0},
+            },
+        },
     )
 
 
-class QuietHandler(http.server.SimpleHTTPRequestHandler):
-    def do_GET(self):
-        self.send_response(200)
-        self.send_header("Content-type", "text/plain; charset=utf-8")
-        self.end_headers()
-        self.wfile.write(b"OK")
-
-    def log_message(self, format, *args):
-        pass
-
-
-def start_health_server():
-    port = int(os.getenv("PORT", "10000"))
-    server = socketserver.TCPServer(("0.0.0.0", port), QuietHandler)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-
-
-def ensure_questions():
-    if not os.path.exists(QUESTIONS_FILE):
-        import generate_questions
-        generate_questions.build_all()
-
-
-def get_estimated_level(chat_id: int) -> str:
-    correct = CORRECT_COUNTS.get(chat_id, 0)
-    if correct >= 45:
+def estimate_cefr_level(stats: dict) -> str:
+    total = stats["correct"] + stats["wrong"]
+    if total == 0:
+        return "Hali aniqlanmagan (savol ishlang)"
+    acc = stats["correct"] / total
+    if total >= 15 and acc >= 0.85:
+        return "C1"
+    if total >= 8 and acc >= 0.75:
         return "B2"
-    if correct >= 26:
+    if total >= 4 and acc >= 0.60:
         return "B1"
-    if correct >= 11:
-        return "A2"
-    return "A1"
-
-
-def load_by_type_and_level(q_type: str, level: str = "ALL"):
-    ensure_questions()
-    with open(QUESTIONS_FILE, "r", encoding="utf-8") as f:
-        data = json.load(f)
-    by_type = [item for item in data if item.get("type") == q_type]
-    if level and level != "ALL":
-        filtered = [item for item in by_type if item.get("level") == level]
-        if filtered:
-            return filtered
-    return by_type
-
-
-def pick_unseen(chat_id: int, q_type: str):
-    level = SELECTED_LEVEL.get(chat_id, "ALL")
-    items = load_by_type_and_level(q_type, level)
-    if not items:
-        return None
-    user_seen = SEEN_IDS.setdefault(chat_id, {}).setdefault(f"{q_type}_{level}", set())
-    unseen = [x for x in items if x["id"] not in user_seen]
-    if not unseen:
-        user_seen.clear()
-        unseen = items
-    chosen = random.choice(unseen)
-    user_seen.add(chosen["id"])
-    return chosen
+    return "A2 / B1 boshlang‘ich"
 
 
 def level_keyboard():
@@ -277,277 +196,299 @@ def level_keyboard():
                 InlineKeyboardButton("A1", callback_data="lvl:A1"),
                 InlineKeyboardButton("A2", callback_data="lvl:A2"),
                 InlineKeyboardButton("B1", callback_data="lvl:B1"),
-                InlineKeyboardButton("B2", callback_data="lvl:B2"),
             ],
-            [InlineKeyboardButton("🔄 Barcha darajalar (ALL)", callback_data="lvl:ALL")],
+            [
+                InlineKeyboardButton("B2", callback_data="lvl:B2"),
+                InlineKeyboardButton("C1", callback_data="lvl:C1"),
+                InlineKeyboardButton("C2", callback_data="lvl:C2"),
+            ],
+            [
+                InlineKeyboardButton("🌐 Barcha darajalar (ALL)", callback_data="lvl:ALL")
+            ],
         ]
     )
 
 
-def synthesize_voice_bytes(text: str) -> BytesIO | None:
-    try:
-        buf = BytesIO()
-        tts = gTTS(text=text, lang="en")
-        tts.write_to_fp(buf)
-        buf.seek(0)
-        buf.name = "listening.mp3"
-        return buf
-    except Exception:
+def section_keyboard(level: str):
+    return InlineKeyboardMarkup(
+        [
+            [
+                InlineKeyboardButton("📖 Reading", callback_data=f"sec:{level}:reading"),
+                InlineKeyboardButton("🎧 Listening", callback_data=f"sec:{level}:listening"),
+            ],
+            [
+                InlineKeyboardButton("🗣 Speaking", callback_data=f"sec:{level}:speaking"),
+                InlineKeyboardButton("✍️ Writing", callback_data=f"sec:{level}:writing"),
+            ],
+            [
+                InlineKeyboardButton("📊 Statistika", callback_data="show:stats"),
+                InlineKeyboardButton("⬅️ Daraja", callback_data="back:levels"),
+            ],
+        ]
+    )
+
+
+def next_question_keyboard(level: str, section: str):
+    return InlineKeyboardMarkup(
+        [
+            [
+                InlineKeyboardButton("➡️ Keyingi savol", callback_data=f"sec:{level}:{section}"),
+                InlineKeyboardButton("📚 Bo‘limlar", callback_data=f"back:sections:{level}"),
+            ]
+        ]
+    )
+
+
+def pick_question(level: str, section: str, context: ContextTypes.DEFAULT_TYPE):
+    pool = QUESTION_BANK.get(section, [])
+    if level != "ALL":
+        filtered = [q for q in pool if q.get("level") == level]
+        if filtered:
+            pool = filtered
+    if not pool:
         return None
 
+    seen_ids = context.user_data.setdefault("seen_ids", [])
+    unseen = [q for q in pool if q["id"] not in seen_ids]
+    if not unseen:
+        # Barcha savollar ko'rilgan bo'lsa, shu bo'limdagilarni qayta aylantiramiz
+        pool_ids = {q["id"] for q in pool}
+        context.user_data["seen_ids"] = [qid for qid in seen_ids if qid not in pool_ids]
+        unseen = pool
 
-async def send_section_item(chat_id: int, q_type: str, context: ContextTypes.DEFAULT_TYPE):
-    ACTIVE_MODE[chat_id] = q_type
-    if q_type != "reading":
-        WAITING_READING_TRANSLATION[chat_id] = False
+    chosen = random.choice(unseen)
+    context.user_data["seen_ids"].append(chosen["id"])
+    return chosen
 
-    item = pick_unseen(chat_id, q_type)
-    if not item:
-        await context.bot.send_message(chat_id=chat_id, text="Bu bo‘limda savollar topilmadi.")
+
+async def send_question(message_target, context: ContextTypes.DEFAULT_TYPE, level: str, section: str, edit: bool = False):
+    q = pick_question(level, section, context)
+    if not q:
+        text = "Bu bo‘lim uchun savol topilmadi."
+        if edit:
+            await message_target.edit_message_text(text, reply_markup=section_keyboard(level))
+        else:
+            await message_target.reply_text(text, reply_markup=section_keyboard(level))
         return
 
-    next_btn = InlineKeyboardMarkup(
-        [[InlineKeyboardButton("➡️ Keyingi savol", callback_data=f"next:{q_type}")]]
+    context.user_data["active_question"] = q
+    context.user_data["level"] = level
+    context.user_data["section"] = section
+
+    if section in ("reading", "listening"):
+        letters = ["A", "B", "C", "D"]
+        options_text = "\n".join(f"<b>{letters[i]}.</b> {opt}" for i, opt in enumerate(q["options"]))
+        text = (
+            f"<b>{section.capitalize()}</b> | Daraja: <b>{q['level']}</b> ({q['part']})\n\n"
+            f"{q['text']}\n\n"
+            f"<b>Savol:</b> {q['question']}\n\n"
+            f"{options_text}"
+        )
+        kb = InlineKeyboardMarkup(
+            [
+                [
+                    InlineKeyboardButton("A", callback_data=f"ans:{q['id']}:0"),
+                    InlineKeyboardButton("B", callback_data=f"ans:{q['id']}:1"),
+                    InlineKeyboardButton("C", callback_data=f"ans:{q['id']}:2"),
+                    InlineKeyboardButton("D", callback_data=f"ans:{q['id']}:3"),
+                ],
+                [InlineKeyboardButton("⬅️ Bo‘limlar", callback_data=f"back:sections:{level}")],
+            ]
+        )
+    else:
+        extra = q.get("sample_points") or q.get("criteria") or ""
+        text = (
+            f"<b>{section.capitalize()}</b> | Daraja: <b>{q['level']}</b> ({q['part']})\n\n"
+            f"<b>Topshiriq:</b> {q['prompt']}\n\n"
+            f"{extra}\n\n"
+            f"<i>Javobingizni matn ko‘rinishida yuboring — tekshirib, fikr bildiraman.</i>"
+        )
+        kb = InlineKeyboardMarkup(
+            [
+                [
+                    InlineKeyboardButton("➡️ Keyingi topshiriq", callback_data=f"sec:{level}:{section}"),
+                    InlineKeyboardButton("⬅️ Bo‘limlar", callback_data=f"back:sections:{level}"),
+                ]
+            ]
+        )
+
+    if edit:
+        await message_target.edit_message_text(text, parse_mode="HTML", reply_markup=kb)
+    else:
+        await message_target.reply_text(text, parse_mode="HTML", reply_markup=kb)
+
+
+def format_stats_text(context: ContextTypes.DEFAULT_TYPE) -> str:
+    stats = get_user_stats(context)
+    total = stats["correct"] + stats["wrong"]
+    acc = round((stats["correct"] / total) * 100, 1) if total > 0 else 0.0
+    cefr_est = estimate_cefr_level(stats)
+
+    sec_lines = []
+    for sec_name, d in stats["by_section"].items():
+        s_tot = d["correct"] + d["wrong"]
+        sec_lines.append(
+            f"• <b>{sec_name.capitalize()}:</b> {d['correct']} ✅ / {d['wrong']} ❌ (jami {s_tot})"
+        )
+
+    return (
+        "📊 <b>Sizning natijalaringiz</b>\n\n"
+        f"• Jami ishlangan testlar: <b>{total}</b>\n"
+        f"• To‘g‘ri javoblar: <b>{stats['correct']}</b> 🟢\n"
+        f"• Noto‘g‘ri javoblar: <b>{stats['wrong']}</b> 🔴\n"
+        f"• Aniqlik: <b>{acc}%</b>\n"
+        f"• Taxminiy CEFR daraja: <b>{cefr_est}</b>\n\n"
+        "<b>Bo‘limlar kesimida:</b>\n" + "\n".join(sec_lines)
     )
 
-    if q_type in ("quiz", "reading", "listening"):
-        if q_type == "reading":
-            WAITING_READING_TRANSLATION[chat_id] = False
-            await context.bot.send_message(
-                chat_id=chat_id,
-                text=f"📖 <b>READING [{item['level']}]</b>\n\n{item['passage']}",
-                parse_mode="HTML",
-            )
-        elif q_type == "listening":
-            voice_buf = synthesize_voice_bytes(item["audio_script"])
-            if voice_buf is not None:
-                await context.bot.send_voice(
-                    chat_id=chat_id,
-                    voice=voice_buf,
-                    caption=f"🎧 <b>LISTENING [{item['level']}]</b> — Audio xabarni tinglang:",
-                    parse_mode="HTML",
-                )
-            else:
-                await context.bot.send_message(
-                    chat_id=chat_id,
-                    text=(
-                        f"🎧 <b>LISTENING SCRIPT [{item['level']}]</b>\n\n"
-                        f"<i>{item['audio_script']}</i>"
-                    ),
-                    parse_mode="HTML",
-                )
 
-        options = list(item["options"])
-        random.shuffle(options)
-        correct_idx = options.index(item["answer"])
-        q_title = f"[{item['level']} • {q_type.upper()}] {item['question']}"[:300]
-
-        poll_msg = await context.bot.send_poll(
-            chat_id=chat_id,
-            question=q_title,
-            options=options,
-            type=Poll.QUIZ,
-            correct_option_id=correct_idx,
-            is_anonymous=False,
-        )
-        POLL_META[poll_msg.poll.id] = {
-            "chat_id": chat_id,
-            "correct_option_id": correct_idx,
-            "level": item["level"],
-            "q_type": q_type,
-        }
-        await context.bot.send_message(
-            chat_id=chat_id,
-            text="Javobni tanlang va Keyingi savol tugmasini bosing:",
-            reply_markup=next_btn,
-        )
-
-    elif q_type == "writing":
-        await context.bot.send_message(
-            chat_id=chat_id,
-            text=(
-                f"✍️ <b>WRITING TOPSHIRIQ [{item['level']}]</b>\n\n"
-                f"📌 <b>Mavzu:</b> {item['prompt']}\n"
-                f"📏 <b>Hajm:</b> kamida {item['min_words']} ta so‘z\n"
-                f"💡 <b>Maslahat:</b> {item['tip']}\n\n"
-                "Javobingizni shu yerga yozib yuboring yoki keyingi topshiriqqa o‘ting:"
-            ),
-            parse_mode="HTML",
-            reply_markup=next_btn,
-        )
-
-    elif q_type == "speaking":
-        await context.bot.send_message(
-            chat_id=chat_id,
-            text=(
-                f"🗣 <b>SPEAKING SAVOL [{item['level']}]</b>\n\n"
-                f"❓ <b>Savol:</b> {item['prompt']}\n"
-                f"⏱ <b>Tavsiya etilgan vaqt:</b> {item['seconds']} soniya\n\n"
-                "Ovozli xabar (🎤) yuboring yoki keyingi savolga o‘ting:"
-            ),
-            parse_mode="HTML",
-            reply_markup=next_btn,
-        )
-
-
-async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    ensure_questions()
-    chat_id = update.effective_chat.id
-    WAITING_READING_TRANSLATION[chat_id] = False
-    sel_lvl = SELECTED_LEVEL.get(chat_id, "ALL")
-    est_lvl = get_estimated_level(chat_id)
+async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
-        "Assalomu alaykum! <b>@INGLIZTILICEFR_bot</b> ga xush kelibsiz.\n\n"
-        f"🎯 Tanlangan filtr: <b>{sel_lvl}</b>\n"
-        f"📈 To‘g‘ri javoblar bo‘yicha taxminiy daraja: <b>{est_lvl}</b>\n\n"
-        "Quyidagi menyudan bo‘lim yoki darajani tanlang:",
-        parse_mode="HTML",
-        reply_markup=MAIN_MENU,
+        "CEFR tayyorgarlik botiga xush kelibsiz!\n"
+        "Avval darajani tanlang (statistika uchun /stats buyrug‘ini yuboring):",
+        reply_markup=level_keyboard(),
     )
 
 
-async def handle_menu_and_inputs(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    text = (update.message.text or "").strip()
-    chat_id = update.effective_chat.id
-
-    mapping = {
-        "📝 Quiz (Grammar/Vocab)": "quiz",
-        "📖 Reading": "reading",
-        "🎧 Listening": "listening",
-        "✍️ Writing": "writing",
-        "🗣 Speaking": "speaking",
-    }
-
-    if text in mapping:
-        await send_section_item(chat_id, mapping[text], context)
-        return
-
-    if text == "🎯 Daraja":
-        WAITING_READING_TRANSLATION[chat_id] = False
-        sel_lvl = SELECTED_LEVEL.get(chat_id, "ALL")
-        est_lvl = get_estimated_level(chat_id)
-        await update.message.reply_text(
-            f"🎯 <b>Daraja sozlamasi</b>\n\n"
-            f"Hozirgi tanlov: <b>{sel_lvl}</b>\n"
-            f"To‘g‘ri javoblar bo‘yicha daraja: <b>{est_lvl}</b>\n\n"
-            "Savollarni qaysi daraja bo‘yicha chiqarishni tanlang:",
-            parse_mode="HTML",
-            reply_markup=level_keyboard(),
-        )
-        return
-
-    if text == "📊 Statistika":
-        WAITING_READING_TRANSLATION[chat_id] = False
-        seen = SEEN_IDS.get(chat_id, {})
-        est_lvl = get_estimated_level(chat_id)
-        sel_lvl = SELECTED_LEVEL.get(chat_id, "ALL")
-        correct = CORRECT_COUNTS.get(chat_id, 0)
-        msg = (
-            "📊 <b>Sizning natijalaringiz:</b>\n\n"
-            f"📈 Taxminiy CEFR daraja: <b>{est_lvl}</b>\n"
-            f"🎯 Tanlangan filtr: <b>{sel_lvl}</b>\n"
-            f"✅ To‘g‘ri viktorina javoblari: <b>{correct} ta</b>\n\n"
-            f"📝 Quiz: {len(seen.get(f'quiz_{sel_lvl}', []))}\n"
-            f"📖 Reading: {len(seen.get(f'reading_{sel_lvl}', []))}\n"
-            f"🎧 Listening: {len(seen.get(f'listening_{sel_lvl}', []))}\n"
-            f"✍️ Writing: {len(seen.get(f'writing_{sel_lvl}', []))}\n"
-            f"🗣 Speaking: {len(seen.get(f'speaking_{sel_lvl}', []))}"
-        )
-        await update.message.reply_text(msg, parse_mode="HTML")
-        return
-
-    if WAITING_READING_TRANSLATION.get(chat_id) and text:
-        translated = translate_to_uzbek(text)
-        next_btn = InlineKeyboardMarkup(
-            [[InlineKeyboardButton("➡️ Keyingi Reading", callback_data="next:reading")]]
-        )
-        await update.message.reply_text(
-            f"{translated}\n\n"
-            "Yana boshqa so‘z yoki gap yuborishingiz mumkin, yoki keyingi savolga o‘ting:",
-            parse_mode="HTML",
-            reply_markup=next_btn,
-        )
-        return
-
-    mode = ACTIVE_MODE.get(chat_id)
-    if mode == "writing" and text:
-        words = len(text.split())
-        next_btn = InlineKeyboardMarkup(
-            [[InlineKeyboardButton("➡️ Keyingi Writing", callback_data="next:writing")]]
-        )
-        await update.message.reply_text(
-            f"✅ Yozma javobingiz qabul qilindi! So‘zlar soni: <b>{words} ta</b>.\n"
-            "Grammatika va bog‘lovchi so‘zlarni (however, because, firstly) tekshirib chiqing.",
-            parse_mode="HTML",
-            reply_markup=next_btn,
-        )
-
-
-async def handle_poll_answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    ans = update.poll_answer
-    if not ans or not ans.option_ids:
-        return
-    meta = POLL_META.get(ans.poll_id)
-    if not meta:
-        return
-
-    chat_id = meta["chat_id"]
-    if ans.option_ids[0] == meta["correct_option_id"]:
-        CORRECT_COUNTS[chat_id] = CORRECT_COUNTS.get(chat_id, 0) + 1
-
-    if meta.get("q_type") == "reading":
-        WAITING_READING_TRANSLATION[chat_id] = True
-        await context.bot.send_message(
-            chat_id=chat_id,
-            text=(
-                "💬 Agar readingdagi bu so‘zlar yoki gapning tarjimasini bilmasangiz, ayting — "
-                "o‘sha so‘z yoki gapni shu yerga yozib yuboring, tarjimasini chiqarib beraman!"
-            ),
-        )
-
-
-async def handle_voice(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    chat_id = update.effective_chat.id
-    duration = update.message.voice.duration if update.message.voice else 0
-    next_btn = InlineKeyboardMarkup(
-        [[InlineKeyboardButton("➡️ Keyingi Speaking", callback_data="next:speaking")]]
-    )
+async def stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    level = context.user_data.get("level", "ALL")
     await update.message.reply_text(
-        f"🎙 Ovozli javobingiz qabul qilindi (davomiyligi: <b>{duration} soniya</b>)!\n"
-        "Ajoyib mashq — keyingi savolga o‘tishingiz mumkin:",
+        format_stats_text(context),
         parse_mode="HTML",
-        reply_markup=next_btn,
+        reply_markup=section_keyboard(level),
     )
 
 
-async def handle_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
-    data = query.data or ""
+    data = query.data
 
-    if data.startswith("next:"):
-        q_type = data.split(":", 1)[1]
-        await send_section_item(query.message.chat_id, q_type, context)
-    elif data.startswith("lvl:"):
-        lvl = data.split(":", 1)[1]
-        chat_id = query.message.chat_id
-        SELECTED_LEVEL[chat_id] = lvl
+    if data == "back:levels":
+        await query.edit_message_text("Darajani tanlang:", reply_markup=level_keyboard())
+        return
+
+    if data.startswith("back:sections:"):
+        level = data.split(":", 2)[2]
+        context.user_data["level"] = level
         await query.edit_message_text(
-            f"✅ Daraja filtri <b>{lvl}</b> qilib o‘rnatildi. Endi istalgan bo‘limni tanlashingiz mumkin!",
+            f"Tanlangan daraja: <b>{level}</b>\nBo‘limni tanlang:",
             parse_mode="HTML",
+            reply_markup=section_keyboard(level),
+        )
+        return
+
+    if data == "show:stats":
+        level = context.user_data.get("level", "ALL")
+        await query.edit_message_text(
+            format_stats_text(context),
+            parse_mode="HTML",
+            reply_markup=section_keyboard(level),
+        )
+        return
+
+    if data.startswith("lvl:"):
+        level = data.split(":", 1)[1]
+        context.user_data["level"] = level
+        await query.edit_message_text(
+            f"Tanlangan daraja: <b>{level}</b>\nEndi bo‘limni tanlang:",
+            parse_mode="HTML",
+            reply_markup=section_keyboard(level),
+        )
+        return
+
+    if data.startswith("sec:"):
+        _, level, section = data.split(":", 2)
+        await send_question(query, context, level, section, edit=True)
+        return
+
+    if data.startswith("ans:"):
+        _, q_id, chosen_idx_str = data.split(":", 2)
+        chosen_idx = int(chosen_idx_str)
+        q = context.user_data.get("active_question")
+        level = context.user_data.get("level", "ALL")
+        section = context.user_data.get("section", "reading")
+
+        if not q or q["id"] != q_id:
+            await query.edit_message_text(
+                "Bu savol muddati eskirgan. Yangi savol oling:",
+                reply_markup=next_question_keyboard(level, section),
+            )
+            return
+
+        stats = get_user_stats(context)
+        sec_stats = stats["by_section"].setdefault(section, {"correct": 0, "wrong": 0})
+        letters = ["A", "B", "C", "D"]
+        correct_idx = q["answer"]
+        is_correct = chosen_idx == correct_idx
+
+        if is_correct:
+            stats["correct"] += 1
+            sec_stats["correct"] += 1
+            verdict = "🟢 <b>To‘g‘ri javob!</b>"
+        else:
+            stats["wrong"] += 1
+            sec_stats["wrong"] += 1
+            verdict = (
+                f"🔴 <b>Noto‘g‘ri javob.</b>\n"
+                f"To‘g‘ri variant: <b>{letters[correct_idx]}.</b> {q['options'][correct_idx]}"
+            )
+
+        vocab_block = f"\n\n<b>Kontekstual lug‘at (tarjima):</b>\n{q['vocab_note']}" if q.get("vocab_note") else ""
+        result_text = f"{verdict}{vocab_block}"
+
+        await query.edit_message_text(
+            result_text,
+            parse_mode="HTML",
+            reply_markup=next_question_keyboard(level, section),
+        )
+
+
+async def text_feedback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = context.user_data.get("active_question")
+    section = context.user_data.get("section")
+    level = context.user_data.get("level", "ALL")
+    user_text = (update.message.text or "").strip()
+
+    if section in ("speaking", "writing") and q:
+        word_count = len(user_text.split())
+        stats = get_user_stats(context)
+        sec_stats = stats["by_section"].setdefault(section, {"correct": 0, "wrong": 0})
+
+        if word_count >= 15:
+            stats["correct"] += 1
+            sec_stats["correct"] += 1
+            status_line = f"🟢 <b>Javob qabul qilindi</b> ({word_count} so‘z)."
+        else:
+            stats["wrong"] += 1
+            sec_stats["wrong"] += 1
+            status_line = (
+                f"🔴 <b>Javob juda qisqa</b> ({word_count} so‘z). "
+                "CEFR darajasida fikrni batafsilroq va dalillar bilan yozish tavsiya etiladi."
+            )
+
+        feedback = (
+            f"{status_line}\n\n"
+            f"<b>Sizning matningiz:</b>\n<i>{user_text}</i>\n\n"
+            f"<b>Tavsiya:</b> Kirish fikr, asosiy dalil va bog‘lovchi so‘zlardan (<i>however, therefore, moreover</i>) foydalaning."
+        )
+        await update.message.reply_text(
+            feedback,
+            parse_mode="HTML",
+            reply_markup=next_question_keyboard(level, section),
+        )
+    else:
+        await update.message.reply_text(
+            "Menyudan foydalanish uchun /start yoki natijalarni ko‘rish uchun /stats yuboring."
         )
 
 
 def main():
-    ensure_questions()
-    start_health_server()
     app = ApplicationBuilder().token(BOT_TOKEN).build()
-    app.add_handler(CommandHandler("start", start))
-    app.add_handler(CommandHandler("test", lambda u, c: send_section_item(u.effective_chat.id, "quiz", c)))
-    app.add_handler(CallbackQueryHandler(handle_callback, pattern="^(next:|lvl:)"))
-    app.add_handler(PollAnswerHandler(handle_poll_answer))
-    app.add_handler(MessageHandler(filters.VOICE, handle_voice))
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_menu_and_inputs))
+    app.add_handler(CommandHandler("start", start_command))
+    app.add_handler(CommandHandler("stats", stats_command))
+    app.add_handler(CallbackQueryHandler(button_handler))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, text_feedback_handler))
     app.run_polling()
 
 

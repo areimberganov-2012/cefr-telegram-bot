@@ -1,14 +1,14 @@
 import json
 
 QUIZ_BASE = [
-    # A1 - A2 (Asosiy imtihon grammatikasi)
+    # A1 - A2
     ("A1", "Neither the manager nor the assistants ___ aware of the schedule change.", ["were", "was", "is", "be"], "were"),
     ("A1", "Could you tell me where ___ the nearest bus stop?", ["is", "it is", "does it", "are"], "it is"),
     ("A2", "By the time we arrived at the hall, the lecture ___.", ["had already started", "has already started", "already starts", "was start"], "had already started"),
     ("A2", "She apologized ___ arriving late to the seminar.", ["for", "to", "at", "about"], "for"),
     ("A2", "This task is far ___ than the previous one.", ["more demanding", "demanding", "most demanding", "much demanding"], "more demanding"),
 
-    # B1 - B2 (Haqiqiy CEFR Paraphrasing, Inversion, Conditionals, Collocations)
+    # B1 - B2 (Paraphrasing, Inversion, Conditionals, Collocations)
     ("B1", "CEFR Paraphrase: 'The company postponed the conference until next month' is closest to:", ["The company put off the conference until next month.", "The company called off the conference permanently.", "The company looked into the conference.", "The company carried out the survey."], "The company put off the conference until next month."),
     ("B1", "CEFR Gap-fill: ___ having limited resources, the team completed the research ahead of schedule.", ["Despite", "Although", "Because", "Unless"], "Despite"),
     ("B1", "CEFR Collocation: Public transport can significantly reduce traffic ___ in major cities.", ["congestion", "pollutionist", "hesitation", "prediction"], "congestion"),
@@ -20,9 +20,50 @@ QUIZ_BASE = [
     ("B2", "CEFR Collocation: The report highlights a strong ___ between screen time and sleep quality.", ["correlation", "contradiction", "reservation", "prohibition"], "correlation"),
     ("B2", "Not only ___ higher costs, but the delay also damaged the project's reputation.", ["did it incur", "it incurred", "was incurred", "it does incur"], "did it incur"),
     ("B2", "CEFR Paraphrase: 'Her argument was convincing enough to change their minds' is closest to:", ["Her argument persuaded them to reconsider.", "Her argument confused everyone present.", "Her argument failed to make any sense.", "Her argument ignored the main issue."], "Her argument persuaded them to reconsider."),
+
+    # C1 - C2 (High-level syntax, nuanced vocabulary, academic precision)
+    ("C1", "Seldom ___ such a rigorous synthesis of empirical evidence and policy analysis.", ["has one encountered", "one has encountered", "did one encountered", "one encountered"], "has one encountered"),
+    ("C1", "Her remarks were ___ diplomatic, concealing sharp reservations beneath polite phrasing.", ["ostensibly", "superficially", "ardently", "unwittingly"], "ostensibly"),
+    ("C1", "The committee's findings ___ earlier assumptions about long-term commuter behavior.", ["called into question", "called on", "called for", "called off"], "called into question"),
+    ("C2", "The treaty proved to be little more than a ___ measure, leaving underlying disputes unresolved.", ["palliative", "salutary", "perfunctory", "stringent"], "palliative"),
+    ("C2", "Far from resolving the ambiguity, the amendment ___ existing statutory contradictions.", ["exacerbated", "mitigated", "extenuated", "obviated"], "exacerbated"),
 ]
 
-READING_B1_B2_PASSAGES = [
+READING_PASSAGES = [
+    {
+        "level": "A2",
+        "part": 1,
+        "passage": (
+            "<b>Part 1 — Daily Life & Schedules:</b> Although the train usually departs at 8:15 AM, commuters "
+            "are advised to arrive at least twenty minutes early during winter mornings because icy roads "
+            "and security checks can slow down access to the platforms."
+        ),
+        "question": "Part 1: Why are passengers advised to arrive early in winter?",
+        "options": [
+            "Weather and station checks may cause delays getting to platforms.",
+            "The train schedule changes to 6:00 AM in winter.",
+            "Tickets are no longer sold at the station.",
+            "Trains only run on weekends during winter.",
+        ],
+        "answer": "Weather and station checks may cause delays getting to platforms.",
+    },
+    {
+        "level": "A2",
+        "part": 2,
+        "passage": (
+            "<b>Part 2 — Notice & Instructions:</b> Please note that quiet study zones on the third floor "
+            "are reserved for individual reading and exam preparation. Group discussions and phone calls "
+            "should take place in the ground-floor lounge so other visitors are not disturbed."
+        ),
+        "question": "Part 2: Where should students go if they want to discuss a project together?",
+        "options": [
+            "To the ground-floor lounge",
+            "To the third-floor quiet zone",
+            "To the main entrance desk",
+            "To the basement archive",
+        ],
+        "answer": "To the ground-floor lounge",
+    },
     {
         "level": "B1",
         "part": 1,
@@ -103,42 +144,41 @@ READING_B1_B2_PASSAGES = [
         ],
         "answer": "They offer uniform standards and reveal learning gaps early.",
     },
-]
-
-READING_A1_A2_PASSAGES = [
     {
-        "level": "A2",
-        "part": 1,
+        "level": "C1",
+        "part": 5,
         "passage": (
-            "<b>Part 1 — Daily Life & Schedules:</b> Although the train usually departs at 8:15 AM, commuters "
-            "are advised to arrive at least twenty minutes early during winter mornings because icy roads "
-            "and security checks can slow down access to the platforms."
+            "<b>Part 5 — Cognitive & Analytical Reading:</b> Confirmation bias leads observers to weight "
+            "evidence that aligns with prior expectations while discounting counter-evidence. Notably, "
+            "domain familiarity can intensify this distortion when experts treat recurring surface patterns "
+            "as conclusive proof rather than testing alternative hypotheses."
         ),
-        "question": "Part 1: Why are passengers advised to arrive early in winter?",
+        "question": "Part 5: How can domain expertise sometimes worsen confirmation bias according to the text?",
         "options": [
-            "Weather and station checks may cause delays getting to platforms.",
-            "The train schedule changes to 6:00 AM in winter.",
-            "Tickets are no longer sold at the station.",
-            "Trains only run on weekends during winter.",
+            "Experts may mistake familiar patterns for definitive proof instead of testing alternatives.",
+            "Experts always ignore quantitative measurements in favor of guesses.",
+            "Familiarity prevents specialists from recognizing any recurring trends.",
+            "Experienced researchers rarely hold prior expectations.",
         ],
-        "answer": "Weather and station checks may cause delays getting to platforms.",
+        "answer": "Experts may mistake familiar patterns for definitive proof instead of testing alternatives.",
     },
     {
-        "level": "A2",
-        "part": 2,
+        "level": "C2",
+        "part": 5,
         "passage": (
-            "<b>Part 2 — Notice & Instructions:</b> Please note that quiet study zones on the third floor "
-            "are reserved for individual reading and exam preparation. Group discussions and phone calls "
-            "should take place in the ground-floor lounge so other visitors are not disturbed."
+            "<b>Part 5 — Institutional Discourse & Nuance:</b> Administrative prose frequently relies on "
+            "nominalization and passive voice to convey detachment, yet such structures can obscure causal "
+            "agency when systemic failures occur. Rigorous readers look past smoothed-over phrasing to "
+            "pinpoint concrete decision points and accountability."
         ),
-        "question": "Part 2: Where should students go if they want to discuss a project together?",
+        "question": "Part 5: What risk does the passage associate with heavily nominalized, passive writing?",
         "options": [
-            "To the ground-floor lounge",
-            "To the third-floor quiet zone",
-            "To the main entrance desk",
-            "To the basement archive",
+            "It can mask who is causally responsible for systemic shortcomings.",
+            "It forces authors to write in overly casual slang.",
+            "It prevents organizations from summarizing numerical data.",
+            "It eliminates all ambiguity in legal agreements.",
         ],
-        "answer": "To the ground-floor lounge",
+        "answer": "It can mask who is causally responsible for systemic shortcomings.",
     },
 ]
 
@@ -151,17 +191,12 @@ PLACES = [
 ]
 
 BOOKS = ["Academic Writing", "Applied Economics", "Cognitive Psychology", "Urban Planning"]
-LEVELS = ["B1", "B2", "B2", "B1"]
+LEVELS = ["B1", "B2", "C1", "C2", "B2", "C1"]
 
 
 def make_reading_item(i: int) -> dict:
-    # Ko'proq B1/B2 CEFR matnlari, ozroq A2 matnlar
-    if i % 5 == 0:
-        base = READING_A1_A2_PASSAGES[(i // 5) % len(READING_A1_A2_PASSAGES)]
-    else:
-        base = READING_B1_B2_PASSAGES[(i - 1) % len(READING_B1_B2_PASSAGES)]
-
-    variant = (i - 1) // len(READING_B1_B2_PASSAGES) + 1
+    base = READING_PASSAGES[(i - 1) % len(READING_PASSAGES)]
+    variant = (i - 1) // len(READING_PASSAGES) + 1
     q_text = base["question"] if variant == 1 else f"[Set {variant}] {base['question']}"
 
     return {
@@ -182,35 +217,65 @@ def make_listening_item(i: int) -> dict:
     part_num = ((i - 1) % 6) + 1
 
     if part_num == 1:
-        script = f"Attention passengers: Due to track maintenance, the {time_str} departure to {city} has been reassigned to {plat}."
-        question = f"Part 1: Why has the departure to {city} been moved to {plat}?"
-        options = ["Because of track maintenance", "Because the train was cancelled", "Because ticket prices changed", "Because of a holiday schedule"]
-        answer = "Because of track maintenance"
+        script = f"Attention passengers: Due to unscheduled track maintenance, the {time_str} express departure to {city} has been reassigned to {plat}, and boarding closes ten minutes prior to departure."
+        question = f"Part 1: What specific detail is noted regarding the {time_str} service to {city}?"
+        options = [
+            f"It now departs from {plat} due to track maintenance",
+            "It has been postponed until the following week",
+            "Passengers may board up until the final second",
+            "Ticket refunds are issued automatically at the gate",
+        ]
+        answer = f"It now departs from {plat} due to track maintenance"
     elif part_num == 2:
-        script = f"Speaker A: I wanted to register for the '{book}' seminar, but the morning group is full. Speaker B: There are still two seats left in the evening session."
-        question = "Part 2: What does Speaker B indicate about the evening session?"
-        options = ["A few spots are still available", "It has already been cancelled", "It costs twice as much", "It is only for graduate students"]
-        answer = "A few spots are still available"
+        script = f"Speaker A: I hoped to join the '{book}' seminar, yet the morning cohort is already at capacity. Speaker B: Two places remain in the evening session, though enrollment closes at noon."
+        question = "Part 2: What condition applies to the remaining seats in the evening session?"
+        options = [
+            "Two spots are open if registration happens before noon",
+            "The evening seminar is completely full",
+            "Seats are reserved exclusively for visiting lecturers",
+            "Registration remains open until next month",
+        ]
+        answer = "Two spots are open if registration happens before noon"
     elif part_num == 3:
-        script = f"Good morning everyone. Before we begin today's lecture on '{book}', please turn your phones to silent and keep questions until the final ten minutes."
-        question = "Part 3: When are participants asked to ask their questions?"
-        options = ["During the last ten minutes", "Before the lecture begins", "Right after the introduction", "Via email next week"]
-        answer = "During the last ten minutes"
+        script = f"Good morning everyone. Before we examine '{book}', please silence all devices and hold analytical questions until the final ten minutes so the core framework is covered uninterrupted."
+        question = "Part 3: Why are participants asked to save questions for the final ten minutes?"
+        options = [
+            "To allow the core framework to be presented without interruption",
+            "Because the speaker has no time for discussion",
+            "To give attendees time to leave the hall early",
+            "Because questions must be submitted in writing first",
+        ]
+        answer = "To allow the core framework to be presented without interruption"
     elif part_num == 4:
-        script = f"In our recent survey on '{book}', most respondents agreed that practical case studies improved their understanding more than theory alone."
-        question = "Part 4: What finding is highlighted from the survey?"
-        options = ["Case studies aided comprehension more than theory alone", "Respondents disliked the survey topic", "Theory was preferred over practice", "No clear conclusion was reached"]
-        answer = "Case studies aided comprehension more than theory alone"
+        script = f"In our longitudinal study on '{book}', participants who paired theoretical reading with applied case analysis demonstrated noticeably stronger transfer of concepts than those relying on theory alone."
+        question = "Part 4: What advantage did combining theory with case analysis provide?"
+        options = [
+            "Stronger transfer of concepts compared to theory alone",
+            "Shorter reading passages with fewer examples",
+            "Elimination of all written coursework",
+            "Identical outcomes across every participant group",
+        ]
+        answer = "Stronger transfer of concepts compared to theory alone"
     elif part_num == 5:
-        script = f"Excuse me, does the express bus to {city} stop near the central library? Only on weekdays; on Sundays it takes the ring road instead."
-        question = "Part 5: How does the Sunday route differ from weekday service?"
-        options = ["It uses the ring road instead", "It runs every five minutes", "It skips the final stop", "It requires a special pass"]
-        answer = "It uses the ring road instead"
+        script = f"Excuse me, does the express coach to {city} stop by the central library? Only on weekdays; on Sundays it diverts along the outer ring road to avoid congestion."
+        question = "Part 5: Why does the Sunday coach route take the outer ring road?"
+        options": [
+            "To avoid traffic congestion",
+            "Because the central library is closed on Sundays",
+            "To shorten the total distance by half",
+            "Because weekday buses do not operate",
+        ]
+        answer = "To avoid traffic congestion"
     else:
-        script = f"Reminder: Draft outlines for the '{book}' assignment are due on Thursday, while the completed essay must be uploaded by Monday noon."
-        question = "Part 6: What is due on Thursday?"
-        options = ["Draft outlines", "The completed essay", "Oral presentations", "Peer feedback forms"]
-        answer = "Draft outlines"
+        script = f"Please note that preliminary outlines for the '{book}' module are due Thursday at five, whereas the final revised paper must be submitted by Monday noon."
+        question = "Part 6: Which deadline applies to the preliminary outline?"
+        options = [
+            "Thursday at five o'clock",
+            "Monday at noon",
+            "Friday morning",
+            "Next Wednesday",
+        ]
+        answer = "Thursday at five o'clock"
 
     return {
         "id": f"listening_{i}",
@@ -224,7 +289,7 @@ def make_listening_item(i: int) -> dict:
 
 
 def make_writing_item(i: int) -> dict:
-    part_num = ((i - 1) % 2) + 1
+    part_num = ((i - 1) % 3) + 1
     if part_num == 1:
         lvl = "B1" if i % 2 == 1 else "B2"
         prompt = (
@@ -233,7 +298,7 @@ def make_writing_item(i: int) -> dict:
         )
         min_w = 130
         tip = "Use polite formal register (Dear ..., I am writing to inquire..., Would it be possible...), state the conflict clearly, and offer solutions."
-    else:
+    elif part_num == 2:
         lvl = "B2"
         prompt = (
             "<b>Part 2 (CEFR Opinion / Argumentative Essay):</b> Some people argue that universities should prioritize "
@@ -242,6 +307,14 @@ def make_writing_item(i: int) -> dict:
         )
         min_w = 180
         tip = "Write 4 clear paragraphs (Introduction, View 1 & counter-point, View 2 & your stance, Conclusion) with cohesive devices."
+    else:
+        lvl = "C1" if i % 2 == 1 else "C2"
+        prompt = (
+            "<b>Part 2 Extended (C1/C2 Critical Essay):</b> Evaluate the claim that rapid reliance on AI summaries "
+            "weakens independent critical judgment in higher education. Discuss trade-offs, nuance, and institutional policy."
+        )
+        min_w = 240
+        tip = "Maintain precise academic register, hedge claims appropriately, and weigh counterarguments substantively."
 
     return {
         "id": f"writing_{i}",
@@ -254,7 +327,7 @@ def make_writing_item(i: int) -> dict:
 
 
 def make_speaking_item(i: int) -> dict:
-    part_num = ((i - 1) % 3) + 1
+    part_num = ((i - 1) % 4) + 1
     if part_num == 1:
         lvl = "B1"
         prompt = (
@@ -270,14 +343,21 @@ def make_speaking_item(i: int) -> dict:
             "and explain what each environment demands from people."
         )
         sec = 75
-    else:
+    elif part_num == 3:
         lvl = "B2"
         prompt = (
             "<b>Part 3 (Critical Comparison & Discussion):</b> Compare relying on digital tools for language learning "
             "with practicing structured conversation and reading authentic texts. Evaluate the strengths and "
-            "limitations of each approach for reaching B2 proficiency."
+            "limitations of each approach for reaching higher proficiency."
         )
         sec = 90
+    else:
+        lvl = "C1" if i % 2 == 1 else "C2"
+        prompt = (
+            "<b>Part 3 Advanced (C1/C2 Nuanced Synthesis):</b> When empirical evidence points in one direction while "
+            "public sentiment favors another, how should decision-makers balance transparency, caution, and responsiveness?"
+        )
+        sec = 105
 
     return {
         "id": f"speaking_{i}",

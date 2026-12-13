@@ -1,3 +1,4 @@
+import asyncio
 import os
 import random
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
@@ -13,7 +14,6 @@ from telegram.ext import (
 BOT_TOKEN = os.getenv("BOT_TOKEN", "TOKENINGIZNI_BU_YERGA_YOZING")
 
 # Har bir bo'lim va daraja uchun CEFR uslubidagi savollar bazasi
-# Buni xohlaganingizcha kengaytirib, 200+ savolga yetkazishingiz mumkin
 QUESTION_BANK = {
     "reading": [
         {
@@ -251,7 +251,6 @@ def pick_question(level: str, section: str, context: ContextTypes.DEFAULT_TYPE):
     seen_ids = context.user_data.setdefault("seen_ids", [])
     unseen = [q for q in pool if q["id"] not in seen_ids]
     if not unseen:
-        # Barcha savollar ko'rilgan bo'lsa, shu bo'limdagilarni qayta aylantiramiz
         pool_ids = {q["id"] for q in pool}
         context.user_data["seen_ids"] = [qid for qid in seen_ids if qid not in pool_ids]
         unseen = pool
@@ -484,6 +483,9 @@ async def text_feedback_handler(update: Update, context: ContextTypes.DEFAULT_TY
 
 
 def main():
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+
     app = ApplicationBuilder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", start_command))
     app.add_handler(CommandHandler("stats", stats_command))

@@ -2,7 +2,9 @@ import asyncio
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import os
 import random
+import tempfile
 import threading
+from gtts import gTTS
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
     ApplicationBuilder,
@@ -32,6 +34,16 @@ def start_health_server():
     server = HTTPServer(("0.0.0.0", port), HealthHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
+
+
+def generate_listening_audio(script_text: str) -> str:
+    clean_text = script_text.replace("[Audio Script]:", "").strip().strip('"')
+    tmp_file = tempfile.NamedTemporaryFile(delete=False, suffix=".mp3")
+    tmp_path = tmp_file.name
+    tmp_file.close()
+    tts = gTTS(text=clean_text, lang="en")
+    tts.save(tmp_path)
+    return tmp_path
 
 
 QUESTION_BANK = {
@@ -90,9 +102,9 @@ QUESTION_BANK = {
             "level": "B1",
             "part": "Part 1 (Audio Transcript / Multilevel Style)",
             "text": (
-                "[Audio Script]: \"Good morning, passengers. Due to signal maintenance near "
-                "Central Station, the 8:15 express train to Northgate will depart from "
-                "Platform 4 instead of Platform 2 and make one additional stop.\""
+                '[Audio Script]: "Good morning, passengers. Due to signal maintenance near '
+                'Central Station, the 8:15 express train to Northgate will depart from '
+                'Platform 4 instead of Platform 2 and make one additional stop."'
             ),
             "question": "What has changed for passengers taking the 8:15 train?",
             "options": [
@@ -113,9 +125,9 @@ QUESTION_BANK = {
             "level": "B2",
             "part": "Part 3 (Lecture Extract)",
             "text": (
-                "[Audio Script]: \"While archival records confirm that the harbor flourished "
-                "in the eighteenth century, silting gradually restricted larger vessels, "
-                "shifting trade overland within two decades.\""
+                '[Audio Script]: "While archival records confirm that the harbor flourished '
+                'in the eighteenth century, silting gradually restricted larger vessels, '
+                'shifting trade overland within two decades."'
             ),
             "question": "Why did sea trade at the harbor decline over twenty years?",
             "options": [
@@ -297,12 +309,35 @@ async def send_question(message_target, context: ContextTypes.DEFAULT_TYPE, leve
     if section in ("reading", "listening"):
         letters = ["A", "B", "C", "D"]
         options_text = "\n".join(f"<b>{letters[i]}.</b> {opt}" for i, opt in enumerate(q["options"]))
-        text = (
-            f"<b>{section.capitalize()}</b> | Daraja: <b>{q['level']}</b> ({q['part']})\n\n"
-            f"{q['text']}\n\n"
-            f"<b>Savol:</b> {q['question']}\n\n"
-            f"{options_text}"
-        )
+
+        if section == "listening":
+            audio_path = None
+            try:
+                audio_path = await asyncio.to_thread(generate_listening_audio, q["text"])
+                with open(audio_path, "rb") as audio_file:
+                    await context.bot.send_audio(
+                        chat_id=message_target.message.chat_id,
+                        audio=audio_file,
+                        title=f"CEFR Listening ({q['level']} - {q['part']})",
+                    )
+            finally:
+                if audio_path and os.path.exists(audio_path):
+                    os.remove(audio_path)
+
+            text = (
+                f"<b>Listening</b> | Daraja: <b>{q['level']}</b> ({q['part']})\n\n"
+                f"🎧 <i>Audio yuborildi. Tinglab, savolga javob bering:</i>\n\n"
+                f"<b>Savol:</b> {q['question']}\n\n"
+                f"{options_text}"
+            )
+        else:
+            text = (
+                f"<b>Reading</b> | Daraja: <b>{q['level']}</b> ({q['part']})\n\n"
+                f"{q['text']}\n\n"
+                f"<b>Savol:</b> {q['question']}\n\n"
+                f"{options_text}"
+            )
+
         kb = InlineKeyboardMarkup(
             [
                 [
@@ -331,10 +366,15 @@ async def send_question(message_target, context: ContextTypes.DEFAULT_TYPE, leve
             ]
         )
 
-    if edit:
+    if edit and section != "listening":
         await message_target.edit_message_text(text, parse_mode="HTML", reply_markup=kb)
     else:
-        await message_target.reply_text(text, parse_mode="HTML", reply_markup=kb)
+        await context.bot.send_message(
+            chat_id=message_target.message.chat_id,
+            text=text,
+            parse_mode="HTML",
+            reply_markup=kb,
+        )
 
 
 def format_stats_text(context: ContextTypes.DEFAULT_TYPE) -> str:

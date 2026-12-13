@@ -1,6 +1,8 @@
 import asyncio
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import os
 import random
+import threading
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
     ApplicationBuilder,
@@ -13,7 +15,25 @@ from telegram.ext import (
 
 BOT_TOKEN = os.getenv("BOT_TOKEN", "TOKENINGIZNI_BU_YERGA_YOZING")
 
-# Har bir bo'lim va daraja uchun CEFR uslubidagi savollar bazasi
+
+class HealthHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("Content-type", "text/plain; charset=utf-8")
+        self.end_headers()
+        self.wfile.write(b"OK")
+
+    def log_message(self, format, *args):
+        return
+
+
+def start_health_server():
+    port = int(os.getenv("PORT", "10000"))
+    server = HTTPServer(("0.0.0.0", port), HealthHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+
 QUESTION_BANK = {
     "reading": [
         {
@@ -483,6 +503,8 @@ async def text_feedback_handler(update: Update, context: ContextTypes.DEFAULT_TY
 
 
 def main():
+    start_health_server()
+
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
 
